@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { getSystemDb } from "../systemDb";
 
 /**
@@ -87,4 +88,53 @@ export function recentRuns(limit = 10): SyncLogEntry[] {
 /** Forget every watermark, so the next run re-pushes everything. */
 export function resetWatermarks() {
   db().prepare("DELETE FROM sync_state").run();
+}
+
+/**
+ * Identity of the database the watermarks belong to — host, port and database
+ * name, hashed so no credential is ever written to disk here.
+ */
+function targetFingerprint(url: string): string {
+  try {
+    const parsed = new URL(url);
+    return createHash("sha256")
+      .update(`${parsed.hostname}:${parsed.port || 5432}${parsed.pathname}`)
+      .digest("hex")
+      .slice(0, 16);
+  } catch {
+    return createHash("sha256").update(url).digest("hex").slice(0, 16);
+  }
+}
+
+/**
+ * Watermarks record what a *particular* mirror has already received. Point the
+ * app at a different database and they become lies — the new mirror would
+ * silently never receive the existing sales. So changing target resets them.
+ *
+ * Returns true when a change was detected and watermarks were cleared.
+ */
+export function ensureTargetMatches(url: string): boolean {
+  const fingerprint = targetFingerprint(url);
+  const row = db()
+    .prepare("SELECT last_synced_at FROM sync_state WHERE scope = '__target__' AND entity = ?")
+    .get(fingerprint) as { last_synced_at: string } | undefined;
+  if (row) return false;
+
+  const hadPrevious =
+    (
+      db()
+        .prepare("SELECT COUNT(*) AS n FROM sync_state WHERE scope = '__target__'")
+        .get() as { n: number }
+    ).n > 0;
+
+  // A different mirror (or the very first run) starts from nothing.
+  resetWatermarks();
+  db()
+    .prepare(
+      `INSERT INTO sync_state (scope, entity, last_id, last_synced_at)
+       VALUES ('__target__', ?, 0, datetime('now','localtime'))`,
+    )
+    .run(fingerprint);
+
+  return hadPrevious;
 }

@@ -210,6 +210,7 @@ DATABASE_SSL=true      # ສຳລັບ Supabase / Neon / Railway
 ```
 
 ການສົ່ງແຕ່ລະຄັ້ງຈະສົ່ງ**ສະເພາະຂໍ້ມູນໃໝ່** ຈຶ່ງໄວ ແລະ ປະຢັດອິນເຕີເນັດ.
+ຖ້າປ່ຽນໄປໃຊ້ຖານຂໍ້ມູນອອນລາຍໜ່ວຍໃໝ່ ລະບົບຈະຮູ້ເອງ ແລະ ສົ່ງຂໍ້ມູນທັງໝົດຂຶ້ນໃໝ່ໃຫ້ອັດຕະໂນມັດ.
 ຖ້າສົ່ງບໍ່ໄດ້ (ເນັດຂາດ) ຂໍ້ມູນຈະຄ້າງໄວ້ ແລະ ສົ່ງຂຶ້ນເອງໃນຄັ້ງຕໍ່ໄປ — ການຂາຍບໍ່ໄດ້ຮັບຜົນກະທົບ.
 
 > 🔒 **ລະຫັດຜ່ານບໍ່ຖືກສົ່ງຂຶ້ນອອນລາຍ** — ຖ້າຖານຂໍ້ມູນອອນລາຍຮົ່ວ ບັນຊີຜູ້ໃຊ້ຍັງປອດໄພ.
@@ -255,6 +256,12 @@ locally removes its movements from the mirror too. Stock is *derived* in the
 mirror from the same movement ledger the local database uses, so the two cannot
 drift. Rows are keyed by `(shop_code, local_id)` because every shop has its own
 SQLite file and reuses the same ids.
+
+Watermarks are stamped with a hash of the target host and database. Point the
+app at a different mirror and they are cleared automatically, because a
+watermark saying "sales up to #20 are sent" is a lie about a database that has
+never seen them — without this, switching providers silently leaves the new
+mirror with no sales history at all.
 
 Password hashes are deliberately never pushed. The mirror exists for reporting;
 a leaked cloud database must not hand over anyone's credentials.

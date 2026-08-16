@@ -6,7 +6,7 @@ import { getShopDb } from "../db";
 import { shopUploadDir } from "../paths";
 import { contentTypeFor } from "../uploads";
 import { ensureSchema, getPool } from "./pg";
-import { getWatermark, recordRun, setWatermark } from "./state";
+import { ensureTargetMatches, getWatermark, recordRun, setWatermark } from "./state";
 
 export type SyncResult = {
   ok: boolean;
@@ -15,6 +15,8 @@ export type SyncResult = {
   pushed: Record<string, number>;
   shops: string[];
   message?: string;
+  /** True when the mirror changed and everything had to be re-sent. */
+  retargeted?: boolean;
 };
 
 /** Postgres caps a statement at 65535 parameters; stay well clear of it. */
@@ -87,6 +89,7 @@ export async function pushAll(options: { full?: boolean } = {}): Promise<SyncRes
   const began = Date.now();
   const pushed: Record<string, number> = {};
   const shopCodes: string[] = [];
+  let retargeted = false;
 
   // Connecting is itself the most likely failure — the shop's internet, a
   // wrong password, a sleeping cloud instance — so it has to happen inside the
@@ -94,6 +97,13 @@ export async function pushAll(options: { full?: boolean } = {}): Promise<SyncRes
   let client: PoolClient | undefined;
 
   try {
+    // Watermarks describe what one specific mirror already has. If the app is
+    // now pointed at a different database, they must not be trusted — the new
+    // mirror would silently never receive the existing sales.
+    if (ensureTargetMatches(process.env.DATABASE_URL ?? "")) {
+      retargeted = true;
+    }
+
     await ensureSchema();
     client = await getPool().connect();
 
@@ -317,6 +327,7 @@ export async function pushAll(options: { full?: boolean } = {}): Promise<SyncRes
       durationMs: Date.now() - began,
       pushed,
       shops: shopCodes,
+      retargeted,
     };
     recordRun({ startedAt, ok: true, pushed });
     return result;

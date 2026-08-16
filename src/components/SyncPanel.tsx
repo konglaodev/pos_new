@@ -12,6 +12,7 @@ type SyncResult = {
   pushed: Record<string, number>;
   shops: string[];
   message?: string;
+  retargeted?: boolean;
 };
 
 /** Friendly names for the counters the push reports. */
@@ -123,6 +124,11 @@ export function SyncPanel({
                   <div className="text-sm font-semibold text-emerald-800">
                     ສຳເລັດໃນ {result.durationMs} ms · {result.shops.length} ຮ້ານ
                   </div>
+                  {result.retargeted && (
+                    <div className="mt-1 text-sm text-emerald-700">
+                      ກວດພົບວ່າປ່ຽນຖານຂໍ້ມູນອອນລາຍ — ໄດ້ສົ່ງຂໍ້ມູນທັງໝົດຂຶ້ນໃໝ່
+                    </div>
+                  )}
                   <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-sm text-slate-700">
                     {Object.entries(result.pushed).length === 0 ? (
                       <span className="text-slate-500">ບໍ່ມີຂໍ້ມູນໃໝ່</span>

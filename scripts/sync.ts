@@ -32,6 +32,10 @@ async function main() {
     process.exit(1);
   }
 
+  if (result.retargeted) {
+    console.log("[sync] mirror changed since last run — re-sent everything");
+  }
+
   const summary = Object.entries(result.pushed)
     .map(([k, v]) => `${k}=${v}`)
     .join(" ");

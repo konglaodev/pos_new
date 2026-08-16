@@ -17,15 +17,31 @@ export function isSyncConfigured(): boolean {
   return !!process.env.DATABASE_URL;
 }
 
+/**
+ * Managed providers (Prisma, Supabase, Neon, Railway) need TLS; a local
+ * instance has none. Most of them already say so via `sslmode=` in the URL
+ * they hand you, so honour that and treat DATABASE_SSL as an override for
+ * providers that don't.
+ */
+function sslConfig(url: string) {
+  const mode = /[?&]sslmode=([^&]+)/.exec(url)?.[1];
+  const wanted =
+    process.env.DATABASE_SSL === "true" ||
+    (mode !== undefined && mode !== "disable" && process.env.DATABASE_SSL !== "false");
+
+  // Hosted Postgres commonly presents a chain Node doesn't ship a root for;
+  // the connection is still encrypted, we just don't verify the issuer.
+  return wanted ? { rejectUnauthorized: false } : undefined;
+}
+
 export function getPool(): Pool {
-  if (!process.env.DATABASE_URL) throw new SyncNotConfigured();
+  const url = process.env.DATABASE_URL;
+  if (!url) throw new SyncNotConfigured();
   if (pool) return pool;
 
   pool = new Pool({
-    connectionString: process.env.DATABASE_URL,
-    // Managed providers (Supabase, Neon, Railway) require TLS; a local
-    // instance has none. Opt in explicitly rather than guessing from the host.
-    ssl: process.env.DATABASE_SSL === "true" ? { rejectUnauthorized: false } : undefined,
+    connectionString: url,
+    ssl: sslConfig(url),
     max: 4,
     connectionTimeoutMillis: 10_000,
     idleTimeoutMillis: 30_000,
