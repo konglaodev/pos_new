@@ -2,12 +2,10 @@
 
 const NUM = new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 });
 
-/** 15000 -> "15,000 ₭" */
-export function kip(n: number | null | undefined): string {
-  return `${NUM.format(Math.round(((n ?? 0) + Number.EPSILON) * 100) / 100)} ₭`;
-}
-
-/** Same as kip() but without the currency mark — for table columns. */
+/**
+ * Quantities only — stock counts, line quantities, item totals.
+ * Money is formatted by `@/lib/currency`, which follows the shop's currency.
+ */
 export function num(n: number | null | undefined): string {
   return NUM.format(Math.round(((n ?? 0) + Number.EPSILON) * 100) / 100);
 }

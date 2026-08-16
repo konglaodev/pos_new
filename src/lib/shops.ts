@@ -3,6 +3,7 @@ import { getSystemDb } from "./systemDb";
 import { closeShopDb, getShopDb, seedDemoProducts } from "./db";
 import { SHOP_CODE_RE, shopDir } from "./paths";
 import { hashPassword } from "./password";
+import { DEFAULT_CURRENCY, isCurrencyCode } from "./currency";
 
 export type ShopStatus = "active" | "expiring" | "expired" | "disabled";
 
@@ -14,6 +15,7 @@ export type Shop = {
   phone: string | null;
   tax_id: string | null;
   note: string | null;
+  currency: string;
   active: number;
   starts_at: string;
   expires_at: string;
@@ -116,6 +118,7 @@ export type CreateShopInput = {
   phone?: string | null;
   tax_id?: string | null;
   note?: string | null;
+  currency?: string;
   /** How long the shop may use the system, in days. */
   durationDays: number;
   seedDemo?: boolean;
@@ -144,8 +147,8 @@ export function createShop(input: CreateShopInput): ShopWithStatus {
   const shopId = sys.transaction(() => {
     const id = sys
       .prepare(
-        `INSERT INTO shops (code, name, address, phone, tax_id, note, expires_at)
-         VALUES (?, ?, ?, ?, ?, ?, date('now','localtime', ?))`,
+        `INSERT INTO shops (code, name, address, phone, tax_id, note, currency, expires_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, date('now','localtime', ?))`,
       )
       .run(
         code,
@@ -154,6 +157,7 @@ export function createShop(input: CreateShopInput): ShopWithStatus {
         input.phone?.trim() || null,
         input.tax_id?.trim() || null,
         input.note?.trim() || null,
+        isCurrencyCode(input.currency) ? input.currency : DEFAULT_CURRENCY,
         `+${Math.floor(input.durationDays)} days`,
       ).lastInsertRowid as number;
 
@@ -184,6 +188,7 @@ export type UpdateShopInput = {
   phone?: string | null;
   tax_id?: string | null;
   note?: string | null;
+  currency?: string;
   active?: boolean;
   /** Absolute new expiry date (YYYY-MM-DD). */
   expires_at?: string;
@@ -217,7 +222,7 @@ export function updateShop(id: number, input: UpdateShopInput): ShopWithStatus |
   sys
     .prepare(
       `UPDATE shops SET name = @name, address = @address, phone = @phone, tax_id = @tax_id,
-         note = @note, active = @active, expires_at = @expires_at,
+         note = @note, currency = @currency, active = @active, expires_at = @expires_at,
          updated_at = datetime('now','localtime')
        WHERE id = @id`,
     )
@@ -228,6 +233,7 @@ export function updateShop(id: number, input: UpdateShopInput): ShopWithStatus |
       phone: input.phone !== undefined ? input.phone?.trim() || null : current.phone,
       tax_id: input.tax_id !== undefined ? input.tax_id?.trim() || null : current.tax_id,
       note: input.note !== undefined ? input.note?.trim() || null : current.note,
+      currency: isCurrencyCode(input.currency) ? input.currency : current.currency,
       active: input.active === undefined ? current.active : input.active ? 1 : 0,
       expires_at: expires,
     });

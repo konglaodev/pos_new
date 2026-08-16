@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import { Badge, Button, Modal } from "./ui";
 import { post } from "@/lib/client";
 import { num } from "@/lib/format";
+import { useMoney } from "./CurrencyProvider";
 import type { ImportReview, ImportResult, ReviewRow } from "@/lib/importProducts";
 
 const ACTION_BADGE: Record<ReviewRow["action"], { label: string; tone: "green" | "blue" | "red" }> =
@@ -22,6 +23,7 @@ export function ImportProductsModal({
   onClose: () => void;
   onDone: (message: string, tone: "ok" | "error") => void;
 }) {
+  const { num: amount } = useMoney();
   const fileRef = useRef<HTMLInputElement>(null);
   const [filename, setFilename] = useState("");
   const [review, setReview] = useState<ImportReview | null>(null);
@@ -187,12 +189,12 @@ export function ImportProductsModal({
                       <td className="tnum px-3 py-1.5 text-right text-slate-700">
                         {r.price === null || Number.isNaN(r.price) ? (
                           r.current ? (
-                            <span className="text-slate-400">{num(r.current.price)}</span>
+                            <span className="text-slate-400">{amount(r.current.price)}</span>
                           ) : (
                             "—"
                           )
                         ) : (
-                          num(r.price)
+                          amount(r.price)
                         )}
                       </td>
                       <td className="tnum px-3 py-1.5 text-right text-slate-700">

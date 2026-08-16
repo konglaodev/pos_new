@@ -26,6 +26,8 @@ CREATE TABLE IF NOT EXISTS shops (
   phone      TEXT,
   tax_id     TEXT,
   note       TEXT,
+  -- Display currency only; amounts are never converted.
+  currency   TEXT    NOT NULL DEFAULT 'LAK',
   -- Manual on/off switch, independent of the expiry date.
   active     INTEGER NOT NULL DEFAULT 1,
   starts_at  TEXT    NOT NULL DEFAULT (date('now','localtime')),
@@ -78,11 +80,22 @@ export function getSystemDb(): Database.Database {
   db.pragma("foreign_keys = ON");
   db.exec(SCHEMA);
 
+  migrateSystem(db);
   adoptLegacyShop(db);
   seedSuperadmin(db);
 
   g.__posSystemDb = db;
   return db;
+}
+
+/** Bring a system database created by an older version up to date. */
+function migrateSystem(db: Database.Database) {
+  const columns = (db.prepare("PRAGMA table_info(shops)").all() as Array<{ name: string }>).map(
+    (c) => c.name,
+  );
+  if (!columns.includes("currency")) {
+    db.exec("ALTER TABLE shops ADD COLUMN currency TEXT NOT NULL DEFAULT 'LAK'");
+  }
 }
 
 function seedSuperadmin(db: Database.Database) {

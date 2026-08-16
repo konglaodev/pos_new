@@ -4,7 +4,8 @@ import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Badge, Button, Card, EmptyState, Field, Modal, Toast, inputClass, type ToastState } from "@/components/ui";
 import { api, patch, post } from "@/lib/client";
-import { dateOnly, kip, num, todayISO } from "@/lib/format";
+import { dateOnly, todayISO } from "@/lib/format";
+import { CURRENCIES, CURRENCY_CODES, formatMoney } from "@/lib/currency";
 import type { ShopStats, ShopStatus, ShopWithStatus } from "@/lib/shops";
 
 type Row = ShopWithStatus & { stats: ShopStats };
@@ -30,6 +31,7 @@ type CreateForm = {
   phone: string;
   tax_id: string;
   note: string;
+  currency: string;
   durationDays: number;
   seedDemo: boolean;
   adminUsername: string;
@@ -44,6 +46,7 @@ const EMPTY_CREATE: CreateForm = {
   phone: "",
   tax_id: "",
   note: "",
+  currency: "LAK",
   durationDays: 30,
   seedDemo: true,
   adminUsername: "",
@@ -66,6 +69,7 @@ export function ShopsClient({ shops }: { shops: Row[] }) {
     phone: "",
     tax_id: "",
     note: "",
+    currency: "LAK",
     expires_at: "",
   });
 
@@ -77,7 +81,12 @@ export function ShopsClient({ shops }: { shops: Row[] }) {
       active: shops.filter((s) => s.status === "active" || s.status === "expiring").length,
       expired: shops.filter((s) => s.status === "expired").length,
       disabled: shops.filter((s) => s.status === "disabled").length,
-      revenue: shops.reduce((sum, s) => sum + s.stats.revenue, 0),
+      // Shops can use different currencies, so totals are kept per currency
+      // rather than added into one meaningless number.
+      revenueByCurrency: shops.reduce<Record<string, number>>((acc, s) => {
+        acc[s.currency] = (acc[s.currency] ?? 0) + s.stats.revenue;
+        return acc;
+      }, {}),
     }),
     [shops],
   );
@@ -111,6 +120,7 @@ export function ShopsClient({ shops }: { shops: Row[] }) {
           phone: form.phone,
           tax_id: form.tax_id,
           note: form.note,
+          currency: form.currency,
           durationDays: form.durationDays,
           seedDemo: form.seedDemo,
           admin: {
@@ -135,6 +145,7 @@ export function ShopsClient({ shops }: { shops: Row[] }) {
       phone: shop.phone ?? "",
       tax_id: shop.tax_id ?? "",
       note: shop.note ?? "",
+      currency: shop.currency,
       expires_at: shop.expires_at.slice(0, 10),
     });
   }
@@ -240,7 +251,7 @@ export function ShopsClient({ shops }: { shops: Row[] }) {
                     </td>
                     <td className="tnum px-4 py-3 text-right text-slate-600">{shop.stats.sales}</td>
                     <td className="tnum px-4 py-3 text-right font-semibold text-slate-900">
-                      {num(shop.stats.revenue)}
+                      {formatMoney(shop.currency, shop.stats.revenue)}
                     </td>
                     <td className="px-4 py-3">
                       <div className="flex flex-wrap justify-end gap-1">
@@ -272,7 +283,13 @@ export function ShopsClient({ shops }: { shops: Row[] }) {
 
       {shops.length > 0 && (
         <p className="text-right text-sm text-slate-500">
-          ຍອດຂາຍລວມທຸກຮ້ານ: <span className="font-semibold text-slate-800">{kip(totals.revenue)}</span>
+          ຍອດຂາຍລວມ:{" "}
+          {Object.entries(totals.revenueByCurrency).map(([code, sum], i) => (
+            <span key={code}>
+              {i > 0 && " · "}
+              <span className="font-semibold text-slate-800">{formatMoney(code, sum)}</span>
+            </span>
+          ))}
         </p>
       )}
 
@@ -322,6 +339,25 @@ export function ShopsClient({ shops }: { shops: Row[] }) {
               className={inputClass}
               placeholder="ບ້ານ..., ເມືອງ..., ແຂວງ..."
             />
+          </Field>
+
+          <Field label="ສະກຸນເງິນ *" hint="ໃຊ້ສະແດງລາຄາ, ໃບບິນ ແລະ ລາຍງານ — ບໍ່ມີການແປງຄ່າເງິນ">
+            <div className="flex flex-wrap gap-2">
+              {CURRENCY_CODES.map((code) => (
+                <button
+                  key={code}
+                  type="button"
+                  onClick={() => set("currency", code)}
+                  className={`rounded-lg border px-3 py-2 text-sm font-medium transition ${
+                    form.currency === code
+                      ? "border-brand-500 bg-brand-50 text-brand-700"
+                      : "border-slate-300 bg-white text-slate-600 hover:bg-slate-50"
+                  }`}
+                >
+                  {CURRENCIES[code].symbol} {code}
+                </button>
+              ))}
+            </div>
           </Field>
 
           <Field label="ໄລຍະເວລາໃຊ້ງານ *" hint={`ຈະໝົດອາຍຸວັນທີ ${addDays(form.durationDays)}`}>
@@ -445,6 +481,25 @@ export function ShopsClient({ shops }: { shops: Row[] }) {
               />
             </Field>
           </div>
+          <Field label="ສະກຸນເງິນ">
+            <div className="flex flex-wrap gap-2">
+              {CURRENCY_CODES.map((code) => (
+                <button
+                  key={code}
+                  type="button"
+                  onClick={() => setEditForm((f) => ({ ...f, currency: code }))}
+                  className={`rounded-lg border px-3 py-2 text-sm font-medium transition ${
+                    editForm.currency === code
+                      ? "border-brand-500 bg-brand-50 text-brand-700"
+                      : "border-slate-300 bg-white text-slate-600 hover:bg-slate-50"
+                  }`}
+                >
+                  {CURRENCIES[code].symbol} {code}
+                </button>
+              ))}
+            </div>
+          </Field>
+
           <Field label="ວັນໝົດອາຍຸ" hint="ຫຼືໃຊ້ປຸ່ມ +30 ມື້ ຢູ່ໜ້າລາຍການ">
             <input
               type="date"

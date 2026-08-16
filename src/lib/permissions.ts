@@ -32,6 +32,8 @@ export type Permission =
   /** Seeing cost prices, inventory value and profit. */
   | "money.view"
   | "users.manage"
+  /** Shop-level settings: display currency and payment QR codes. */
+  | "settings.manage"
   /** Managing every shop in the system. */
   | "shops.manage";
 
@@ -48,6 +50,7 @@ const MATRIX: Record<Role, Permission[]> = {
     "reports.view",
     "money.view",
     "users.manage",
+    "settings.manage",
   ],
   owner: [
     "sell",
@@ -57,6 +60,7 @@ const MATRIX: Record<Role, Permission[]> = {
     "stock.edit",
     "reports.view",
     "money.view",
+    "settings.manage",
   ],
   seller: ["sell", "stock.view"],
 };
@@ -79,6 +83,7 @@ export const NAV_LINKS: NavLink[] = [
   { href: "/stock", label: "ສະຕັອກ", icon: "🏷️", permission: "stock.view" },
   { href: "/reports", label: "ລາຍງານ", icon: "📊", permission: "reports.view" },
   { href: "/users", label: "ຜູ້ໃຊ້ງານ", icon: "👥", permission: "users.manage" },
+  { href: "/settings", label: "ຕັ້ງຄ່າ", icon: "⚙️", permission: "settings.manage" },
 ];
 
 export function navLinksFor(role: Role): NavLink[] {

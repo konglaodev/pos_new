@@ -1,4 +1,5 @@
 import { listCategories, listProducts } from "./queries";
+import { listPaymentQr } from "./paymentQr";
 import type { AuthUser } from "./auth";
 import type { ShopWithStatus } from "./shops";
 
@@ -24,8 +25,18 @@ export type TerminalShop = {
   address: string | null;
   phone: string | null;
   tax_id: string | null;
+  /** Display currency code; the till formats money with it. */
+  currency: string;
   expires_at: string;
   daysLeft: number;
+};
+
+/** Bank/wallet QR a customer can scan. No cost data, safe for a till. */
+export type TerminalQr = {
+  id: number;
+  label: string;
+  image: string;
+  note: string | null;
 };
 
 export type TerminalSession = {
@@ -40,6 +51,7 @@ export function terminalShop(shop: ShopWithStatus): TerminalShop {
     address: shop.address,
     phone: shop.phone,
     tax_id: shop.tax_id,
+    currency: shop.currency,
     expires_at: shop.expires_at,
     daysLeft: shop.daysLeft,
   };
@@ -64,5 +76,12 @@ export function terminalCatalog(shopCode: string) {
     image: p.image,
   }));
 
-  return { products, categories: listCategories(shopCode) };
+  const qrCodes: TerminalQr[] = listPaymentQr(shopCode, true).map((q) => ({
+    id: q.id,
+    label: q.label,
+    image: q.image,
+    note: q.note,
+  }));
+
+  return { products, categories: listCategories(shopCode), qrCodes };
 }

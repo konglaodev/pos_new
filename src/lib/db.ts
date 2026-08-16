@@ -62,6 +62,18 @@ CREATE TABLE IF NOT EXISTS stock_movements (
   created_at TEXT    NOT NULL DEFAULT (datetime('now','localtime'))
 );
 
+-- Bank / wallet QR images the customer scans to pay.
+CREATE TABLE IF NOT EXISTS payment_qr (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  label      TEXT    NOT NULL,
+  image      TEXT    NOT NULL,
+  note       TEXT,
+  active     INTEGER NOT NULL DEFAULT 1,
+  sort_order INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT    NOT NULL DEFAULT (datetime('now','localtime')),
+  updated_at TEXT    NOT NULL DEFAULT (datetime('now','localtime'))
+);
+
 CREATE INDEX IF NOT EXISTS idx_products_name     ON products(name);
 CREATE INDEX IF NOT EXISTS idx_movements_product ON stock_movements(product_id);
 CREATE INDEX IF NOT EXISTS idx_movements_created ON stock_movements(created_at);

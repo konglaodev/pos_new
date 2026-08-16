@@ -12,10 +12,10 @@ export const OPTIONS = preflight;
 export async function GET(req: Request) {
   try {
     const user = await requireApiShop("sell");
-    const { products, categories } = terminalCatalog(user.shop.code);
+    const { products, categories, qrCodes } = terminalCatalog(user.shop.code);
 
     return withCors(
-      NextResponse.json({ products, categories, shop: terminalShop(user.shop) }),
+      NextResponse.json({ products, categories, qrCodes, shop: terminalShop(user.shop) }),
       req,
     );
   } catch (err) {

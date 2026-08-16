@@ -4,10 +4,12 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Badge, Button, Card, EmptyState, Modal, Toast, inputClass, type ToastState } from "@/components/ui";
 import { api, post } from "@/lib/client";
-import { kip, num } from "@/lib/format";
+import { num } from "@/lib/format";
+import { useMoney } from "@/components/CurrencyProvider";
 import type { CartLine, Product, SaleWithItems } from "@/lib/types";
 import { Receipt } from "@/components/Receipt";
 import { ProductImage } from "@/components/ProductImage";
+import { QrFullScreen, QrImage, QrPicker, type QrCode } from "@/components/QrDisplay";
 import type { ReceiptShop } from "@/components/Receipt";
 
 type Summary = { sales_count: number; revenue: number; products: number; lowStock: number };
@@ -19,6 +21,7 @@ export function SellClient({
   showMoney,
   canSeeStockPage,
   shop,
+  qrCodes,
 }: {
   products: Product[];
   categories: string[];
@@ -27,8 +30,10 @@ export function SellClient({
   showMoney: boolean;
   canSeeStockPage: boolean;
   shop: ReceiptShop;
+  qrCodes: QrCode[];
 }) {
   const router = useRouter();
+  const { money, steps } = useMoney();
   const scanRef = useRef<HTMLInputElement>(null);
 
   const [scan, setScan] = useState("");
@@ -42,6 +47,11 @@ export function SellClient({
   const [method, setMethod] = useState("cash");
   const [submitting, setSubmitting] = useState(false);
   const [receipt, setReceipt] = useState<SaleWithItems | null>(null);
+  // Which bank's QR is on screen; also the one printed on a QR receipt.
+  const [qrId, setQrId] = useState<number | null>(qrCodes[0]?.id ?? null);
+  const [qrScreenOpen, setQrScreenOpen] = useState(false);
+  const [receiptQr, setReceiptQr] = useState<QrCode | null>(null);
+  const selectedQr = qrCodes.find((q) => q.id === qrId) ?? qrCodes[0] ?? null;
 
   /* --------------------------------- cart -------------------------------- */
 
@@ -173,6 +183,7 @@ export function SellClient({
         payment_method: method,
       });
       setPayOpen(false);
+      setReceiptQr(method === "qr" ? selectedQr : null);
       setReceipt(sale);
       clearCart();
       router.refresh();
@@ -198,7 +209,7 @@ export function SellClient({
     <div className="space-y-4">
       <div className="no-print grid grid-cols-2 gap-3 lg:grid-cols-4">
         {showMoney && (
-          <Stat label="ຍອດຂາຍມື້ນີ້" value={kip(summary.revenue)} tone="text-emerald-600" />
+          <Stat label="ຍອດຂາຍມື້ນີ້" value={money(summary.revenue)} tone="text-emerald-600" />
         )}
         <Stat label="ຈຳນວນບິນມື້ນີ້" value={`${summary.sales_count} ບິນ`} />
         <Stat label="ສິນຄ້າທັງໝົດ" value={`${summary.products} ລາຍການ`} />
@@ -229,6 +240,17 @@ export function SellClient({
                 <Button type="submit" className="shrink-0 px-6">
                   ເພີ່ມ
                 </Button>
+                {qrCodes.length > 0 && (
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    className="shrink-0"
+                    onClick={() => setQrScreenOpen(true)}
+                    title="ສະແດງ QR ໃຫ້ລູກຄ້າສະແກນ"
+                  >
+                    📱 QR
+                  </Button>
+                )}
               </div>
               <div className="flex flex-wrap gap-1.5">
                 <CategoryChip active={!category} onClick={() => setCategory("")}>
@@ -282,7 +304,7 @@ export function SellClient({
                         {p.name}
                       </span>
                       <span className="tnum mt-auto pt-1 text-base font-bold text-brand-700">
-                        {kip(p.price)}
+                        {money(p.price)}
                       </span>
                       <span className="tnum mt-1 text-xs text-slate-500">
                         {out ? (
@@ -332,11 +354,11 @@ export function SellClient({
                       <div className="min-w-0 flex-1">
                         <div className="text-sm font-medium text-slate-900">{l.name}</div>
                         <div className="tnum text-xs text-slate-500">
-                          {kip(l.price)} × {num(l.qty)} {l.unit}
+                          {money(l.price)} × {num(l.qty)} {l.unit}
                         </div>
                       </div>
                       <div className="tnum shrink-0 text-sm font-bold text-slate-900">
-                        {kip(l.price * l.qty)}
+                        {money(l.price * l.qty)}
                       </div>
                     </div>
                     <div className="mt-2 flex items-center gap-2">
@@ -363,7 +385,7 @@ export function SellClient({
             )}
 
             <div className="space-y-2 border-t border-slate-200 p-4">
-              <Row label="ຍອດລວມ" value={kip(subtotal)} />
+              <Row label="ຍອດລວມ" value={money(subtotal)} />
               <label className="flex items-center justify-between gap-2 text-sm text-slate-600">
                 <span>ສ່ວນຫຼຸດ</span>
                 <input
@@ -378,7 +400,7 @@ export function SellClient({
               </label>
               <div className="flex items-center justify-between border-t border-dashed border-slate-300 pt-2">
                 <span className="font-semibold text-slate-700">ຍອດຕ້ອງຈ່າຍ</span>
-                <span className="tnum text-2xl font-bold text-brand-700">{kip(total)}</span>
+                <span className="tnum text-2xl font-bold text-brand-700">{money(total)}</span>
               </div>
               <Button
                 onClick={openPay}
@@ -398,7 +420,7 @@ export function SellClient({
         <form onSubmit={checkout} className="space-y-4">
           <div className="rounded-xl bg-slate-50 p-4 text-center">
             <div className="text-sm text-slate-500">ຍອດຕ້ອງຈ່າຍ</div>
-            <div className="tnum text-3xl font-bold text-brand-700">{kip(total)}</div>
+            <div className="tnum text-3xl font-bold text-brand-700">{money(total)}</div>
           </div>
 
           <div>
@@ -425,6 +447,26 @@ export function SellClient({
             </div>
           </div>
 
+          {method === "qr" &&
+            (qrCodes.length === 0 ? (
+              <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
+                ຍັງບໍ່ມີ QR ຮັບເງິນ — ເພີ່ມໄດ້ທີ່ໜ້າ ⚙️ ຕັ້ງຄ່າ
+              </p>
+            ) : (
+              <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-3">
+                <QrPicker codes={qrCodes} selectedId={selectedQr?.id ?? null} onSelect={setQrId} />
+                {selectedQr && <QrImage qr={selectedQr} size={200} />}
+                <Button
+                  type="button"
+                  variant="secondary"
+                  className="w-full"
+                  onClick={() => setQrScreenOpen(true)}
+                >
+                  ⛶ ສະແດງເຕັມຈໍໃຫ້ລູກຄ້າສະແກນ
+                </Button>
+              </div>
+            ))}
+
           <div>
             <span className="mb-1 block text-sm font-medium text-slate-700">ຮັບເງິນມາ</span>
             <input
@@ -438,7 +480,7 @@ export function SellClient({
               className={`${inputClass} tnum py-3 text-right text-xl font-bold`}
             />
             <div className="mt-2 flex flex-wrap gap-1.5">
-              <QuickCash onPick={setPaid} amount={total} />
+              <QuickCash onPick={setPaid} amount={total} steps={steps} money={money} />
             </div>
           </div>
 
@@ -449,7 +491,7 @@ export function SellClient({
                 change < 0 ? "text-red-600" : "text-emerald-600"
               }`}
             >
-              {kip(Math.max(change, 0))}
+              {money(Math.max(change, 0))}
             </span>
           </div>
 
@@ -479,7 +521,7 @@ export function SellClient({
       >
         {receipt && (
           <div className="space-y-4">
-            <Receipt sale={receipt} shop={shop} />
+            <Receipt sale={receipt} shop={shop} qr={receiptQr} />
             <div className="no-print flex justify-end gap-2 border-t border-slate-200 pt-4">
               <Button
                 variant="secondary"
@@ -495,6 +537,15 @@ export function SellClient({
           </div>
         )}
       </Modal>
+
+      <QrFullScreen
+        codes={qrCodes}
+        open={qrScreenOpen}
+        onClose={() => setQrScreenOpen(false)}
+        selectedId={selectedQr?.id ?? null}
+        onSelect={setQrId}
+        amountLabel={total > 0 ? money(total) : undefined}
+      />
 
       <Toast toast={toast} onClose={() => setToast(null)} />
     </div>
@@ -533,9 +584,19 @@ function QtyButton({ children, onClick }: { children: React.ReactNode; onClick: 
   );
 }
 
-/** Suggests the exact amount plus the next round notes above it. */
-function QuickCash({ amount, onPick }: { amount: number; onPick: (v: string) => void }) {
-  const steps = [1000, 5000, 10000, 20000, 50000, 100000];
+/** Suggests the exact amount plus the next round notes above it. The ladder
+ *  comes from the shop's currency — 100,000 kip and 100 baht are not the same. */
+function QuickCash({
+  amount,
+  onPick,
+  steps,
+  money,
+}: {
+  amount: number;
+  onPick: (v: string) => void;
+  steps: number[];
+  money: (v: number) => string;
+}) {
   const options = [amount, ...steps.map((s) => Math.ceil(amount / s) * s)]
     .filter((v, i, arr) => v > 0 && arr.indexOf(v) === i)
     .slice(0, 5);
@@ -549,7 +610,7 @@ function QuickCash({ amount, onPick }: { amount: number; onPick: (v: string) => 
           onClick={() => onPick(String(v))}
           className="tnum rounded-lg border border-slate-300 bg-white px-3 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100"
         >
-          {kip(v)}
+          {money(v)}
         </button>
       ))}
     </>

@@ -25,10 +25,18 @@ export async function POST(req: Request) {
       cashier: user.name,
     });
 
-    // Cost prices must not reach a seller's device.
+    // Allowlist the line-item fields rather than omitting cost_price, so a
+    // column added to sale_items later can never leak to a till by default.
     const receipt = {
       ...sale,
-      items: sale.items.map(({ cost_price: _cost, ...item }) => item),
+      items: sale.items.map((item) => ({
+        id: item.id,
+        sku: item.sku,
+        name: item.name,
+        price: item.price,
+        qty: item.qty,
+        line_total: item.line_total,
+      })),
     };
 
     return withCors(

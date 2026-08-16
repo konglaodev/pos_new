@@ -42,3 +42,6 @@ next-env.d.ts
 
 # local POS database
 /data/
+
+# keep the sample env committed
+!.env.example

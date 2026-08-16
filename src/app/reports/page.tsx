@@ -1,5 +1,6 @@
 import { dailyReport, listSales, topProducts } from "@/lib/queries";
 import { requireShop } from "@/lib/auth";
+import { listPaymentQr } from "@/lib/paymentQr";
 import { ReportsClient } from "./ReportsClient";
 
 export const dynamic = "force-dynamic";
@@ -23,6 +24,7 @@ export default async function ReportsPage({
       sales={listSales(shop, { ...range, limit: 300 })}
       top={topProducts(shop, 8, range)}
       shop={user.shop}
+      qrCodes={listPaymentQr(shop, true)}
     />
   );
 }

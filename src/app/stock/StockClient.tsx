@@ -4,7 +4,8 @@ import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Badge, Button, Card, EmptyState, Field, Modal, Toast, inputClass, type ToastState } from "@/components/ui";
 import { post } from "@/lib/client";
-import { MOVEMENT_LABEL, dateTime, kip, num } from "@/lib/format";
+import { MOVEMENT_LABEL, dateTime, num } from "@/lib/format";
+import { useMoney } from "@/components/CurrencyProvider";
 import type { MovementType, Product, StockMovement } from "@/lib/types";
 import { ProductImage } from "@/components/ProductImage";
 
@@ -38,6 +39,7 @@ export function StockClient({
   showMoney: boolean;
 }) {
   const router = useRouter();
+  const { money } = useMoney();
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -102,7 +104,7 @@ export function StockClient({
           </h1>
           <p className="text-sm text-slate-500">
             ລວມ {num(totals.units)} ຫົວໜ່ວຍ
-            {showMoney && ` · ມູນຄ່າ ${kip(totals.value)}`}
+            {showMoney && ` · ມູນຄ່າ ${money(totals.value)}`}
           </p>
         </div>
         {canEdit && <Button onClick={() => openFor()}>+ ບັນທຶກສະຕັອກ</Button>}

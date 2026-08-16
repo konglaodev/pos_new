@@ -7,12 +7,14 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "db:reset": "rm -rf data && echo \"ລຶບຂໍ້ມູນທຸກຮ້ານແລ້ວ — ຈະສ້າງໃໝ່ເມື່ອເປີດແອັບ\""
+    "db:reset": "rm -rf data && echo \"ລຶບຂໍ້ມູນທຸກຮ້ານແລ້ວ — ຈະສ້າງໃໝ່ເມື່ອເປີດແອັບ\"",
+    "sync": "tsx --env-file-if-exists=.env.local scripts/sync.ts"
   },
   "dependencies": {
     "better-sqlite3": "^13.0.3",
     "exceljs": "^4.4.0",
     "next": "16.3.1",
+    "pg": "^8.23.0",
     "react": "19.2.8",
     "react-dom": "19.2.8"
   },
@@ -20,11 +22,13 @@
     "@tailwindcss/postcss": "^4",
     "@types/better-sqlite3": "^9.6.0",
     "@types/node": "^20",
+    "@types/pg": "^8.21.0",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^9",
     "eslint-config-next": "16.3.1",
     "tailwindcss": "^4",
+    "tsx": "^4.23.12",
     "typescript": "^5"
   }
 }

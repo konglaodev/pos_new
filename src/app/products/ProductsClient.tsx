@@ -4,7 +4,8 @@ import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Badge, Button, Card, EmptyState, Field, Modal, Toast, inputClass, type ToastState } from "@/components/ui";
 import { del, patch, post } from "@/lib/client";
-import { kip, num } from "@/lib/format";
+import { num } from "@/lib/format";
+import { useMoney } from "@/components/CurrencyProvider";
 import type { Product } from "@/lib/types";
 import { ImageUpload } from "@/components/ImageUpload";
 import { ProductImage } from "@/components/ProductImage";
@@ -48,6 +49,7 @@ export function ProductsClient({
   canEdit: boolean;
 }) {
   const router = useRouter();
+  const { money, num: amount } = useMoney();
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState("");
   const [editing, setEditing] = useState<Product | null>(null);
@@ -162,7 +164,7 @@ export function ProductsClient({
         <div>
           <h1 className="text-2xl font-bold text-slate-900">ຂໍ້ມູນສິນຄ້າ</h1>
           <p className="text-sm text-slate-500">
-            ທັງໝົດ {products.length} ລາຍການ · ມູນຄ່າສະຕັອກ {kip(stockValue)}
+            ທັງໝົດ {products.length} ລາຍການ · ມູນຄ່າສະຕັອກ {money(stockValue)}
           </p>
         </div>
         {canEdit && (
@@ -234,10 +236,10 @@ export function ProductsClient({
                       </td>
                       <td className="px-4 py-3 text-slate-600">{p.category ?? "—"}</td>
                       <td className="tnum px-4 py-3 text-right text-slate-600">
-                        {num(p.cost_price)}
+                        {amount(p.cost_price)}
                       </td>
                       <td className="tnum px-4 py-3 text-right font-semibold text-slate-900">
-                        {num(p.price)}
+                        {amount(p.price)}
                       </td>
                       <td className="tnum px-4 py-3 text-right">
                         <span className={low ? "font-bold text-red-600" : "text-slate-700"}>

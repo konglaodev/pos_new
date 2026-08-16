@@ -37,12 +37,12 @@ npm run dev
 
 ## ສິດການໃຊ້ງານ
 
-|  | ຈັດການຮ້ານ | ຂາຍ | ສິນຄ້າ | ສະຕັອກ | ລາຍງານ | ຜູ້ໃຊ້ງານ |
-| --- | :---: | :---: | :---: | :---: | :---: | :---: |
-| **ຜູ້ດູແລລະບົບໃຫຍ່** (superadmin) | ✓ | — | — | — | — | — |
-| **ຜູ້ດູແລລະບົບ** (admin) | — | ✓ | ✓ | ✓ | ✓ | ✓ |
-| **ເຈົ້າຂອງຮ້ານ** (owner) | — | ✓ | ✓ | ✓ | ✓ | — |
-| **ຜູ້ຂາຍ** (seller) | — | ✓ | — | ເບິ່ງເທົ່ານັ້ນ | — | — |
+|  | ຈັດການຮ້ານ | ຂາຍ | ສິນຄ້າ | ສະຕັອກ | ລາຍງານ | ຜູ້ໃຊ້ງານ | ຕັ້ງຄ່າ |
+| --- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **ຜູ້ດູແລລະບົບໃຫຍ່** (superadmin) | ✓ | — | — | — | — | — | — |
+| **ຜູ້ດູແລລະບົບ** (admin) | — | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| **ເຈົ້າຂອງຮ້ານ** (owner) | — | ✓ | ✓ | ✓ | ✓ | — | ✓ |
+| **ຜູ້ຂາຍ** (seller) | — | ✓ | — | ເບິ່ງເທົ່ານັ້ນ | — | — | — |
 
 ຜູ້ດູແລລະບົບໃຫຍ່ບໍ່ໄດ້ສັງກັດຮ້ານໃດ ຈຶ່ງບໍ່ຂາຍເອງ — ໜ້າທີ່ຄືສ້າງຮ້ານ, ຕໍ່ອາຍຸ ແລະ ເປີດ-ປິດຮ້ານ.
 ຜູ້ໃຊ້ຂອງແຕ່ລະຮ້ານບໍ່ຮູ້ວ່າມີຮ້ານອື່ນຢູ່ໃນລະບົບ.
@@ -127,6 +127,27 @@ npm run dev
 ຮັບຕົວເລກແບບ `12,000`, `18 000` ແລະ `4000 ₭` ໄດ້ໝົດ.
 ທຸກການປັບສະຕັອກຈາກການນຳເຂົ້າຈະຖືກບັນທຶກໄວ້ໃນປະຫວັດພ້ອມຊື່ຜູ້ນຳເຂົ້າ.
 
+### ⚙️ ຕັ້ງຄ່າ — `/settings` (ຜູ້ດູແລຮ້ານ ແລະ ເຈົ້າຂອງຮ້ານ)
+
+**ສະກຸນເງິນ** — ເລືອກໄດ້ 5 ສະກຸນ: ₭ ກີບ, ฿ ບາດ, $ ໂດລາ, ¥ ຢວນ, ₫ ດົງ.
+ປ່ຽນແລ້ວທຸກລາຄາ, ໃບບິນ ແລະ ລາຍງານຈະສະແດງຕາມສະກຸນນັ້ນທັນທີ.
+
+> ⚠️ ເປັນການປ່ຽນ**ຮູບແບບການສະແດງ**ເທົ່ານັ້ນ — ບໍ່ມີການແປງຄ່າເງິນ ແລະ ຕົວເລກລາຄາໃນຖານຂໍ້ມູນບໍ່ປ່ຽນ.
+> ຖ້າຕ້ອງການປ່ຽນລາຄາຈິງ ຕ້ອງແກ້ລາຄາສິນຄ້າເອງ.
+
+**QR ຮັບເງິນ** — ອັບໂຫຼດຮູບ QR ຂອງທະນາຄານ ຫຼື ກະເປົາເງິນໄດ້ຫຼາຍອັນ
+(BCEL One, LDB, JDB…). ແຕ່ລະອັນຕັ້ງຊື່ ແລະ ໝາຍເຫດ (ເຊັ່ນ ຊື່ບັນຊີ) ໄດ້:
+
+- **ເພີ່ມ / ແກ້ໄຂ / ລຶບ** ໄດ້ຕາມໃຈ
+- **ເປີດ-ປິດ** ແຕ່ລະອັນ — ອັນທີ່ປິດຈະບໍ່ປາກົດໃຫ້ພະນັກງານເລືອກ
+- **ຈັດລຳດັບ** ດ້ວຍປຸ່ມ ↑ ↓ — ອັນທຳອິດຈະຖືກເລືອກໃຫ້ໂດຍອັດຕະໂນມັດ
+
+QR ຈະສະແດງ 3 ບ່ອນ:
+
+1. **ຕອນຮັບເງິນ** — ເລືອກ `ສະແກນ QR` ແລ້ວ QR ຈະຂຶ້ນມາໃຫ້ລູກຄ້າສະແກນ
+2. **ເຕັມຈໍ** — ກົດປຸ່ມ `📱 QR` ຢູ່ໜ້າຂາຍ ເພື່ອສະແດງເຕັມຈໍ ຫັນຈໍໃຫ້ລູກຄ້າ (ໃຊ້ໄດ້ຕະຫຼອດເວລາ)
+3. **ໃນໃບບິນ** — ພິມ QR ໃສ່ໃບບິນ ສະເພາະບິນທີ່ຈ່າຍດ້ວຍ QR ເທົ່ານັ້ນ
+
 ### 🏷️ ສະຕັອກ — `/stock`
 
 - ແຈ້ງເຕືອນ **ສິນຄ້າໃກ້ໝົດ** ຢູ່ດ້ານເທິງ ພ້ອມປຸ່ມຮັບເຂົ້າດ່ວນ
@@ -147,6 +168,52 @@ npm run dev
 ຊື່ຮ້ານ, ທີ່ຢູ່, ເບີໂທ ແລະ ເລກຜູ້ເສຍພາສີ ທີ່ພິມໃສ່ໃບບິນ ມາຈາກຂໍ້ມູນຮ້ານ —
 ແກ້ໄດ້ທີ່ໜ້າ `/shops` (ຜູ້ດູແລລະບົບໃຫຍ່).
 
+## ແອັບແທັບເລັດສຳລັບພະນັກງານຂາຍ
+
+ມີແອັບແຍກຕ່າງຫາກຢູ່ໂຟນເດີ [`../pos-tablet`](../pos-tablet) ສຳລັບໃຊ້ເທິງແທັບເລັດ —
+ຕິດຕັ້ງໃສ່ໜ້າຈໍຫຼັກໄດ້ ແລະ ເຊື່ອມຕໍ່ມາຫາລະບົບນີ້ຜ່ານ Wi-Fi.
+ພະນັກງານໃຊ້ບັນຊີເດີມ ແລະ ການຂາຍຈະເຂົ້າລາຍງານຂອງຮ້ານທັນທີ.
+
+## ☁️ ຖານຂໍ້ມູນອອນລາຍ (PostgreSQL)
+
+ລະບົບຂາຍຍັງໃຊ້ຂໍ້ມູນ **ໃນເຄື່ອງ** ຕະຫຼອດ ຈຶ່ງຂາຍໄດ້ຕໍ່ເນື່ອງເຖິງອິນເຕີເນັດຈະຂາດ.
+ນອກຈາກນັ້ນ ຍັງສົ່ງສຳເນົາຂຶ້ນ PostgreSQL ອອນລາຍໄດ້ ເພື່ອ:
+
+- ເບິ່ງລາຍງານທຸກຮ້ານພ້ອມກັນຈາກບ່ອນໃດກໍ່ໄດ້
+- ສຳຮອງຂໍ້ມູນນອກສະຖານທີ່ (ຄອມພິວເຕີຮ້ານເສຍກໍ່ຍັງມີຂໍ້ມູນ)
+- ຕິດຕາມສະຖານະ ແລະ ອາຍຸການໃຊ້ງານຂອງທຸກຮ້ານ
+
+### ຕັ້ງຄ່າ
+
+ໃສ່ທີ່ຢູ່ຖານຂໍ້ມູນໃນໄຟລ໌ `.env.local`:
+
+```bash
+DATABASE_URL=postgresql://user:password@host:5432/pos_cloud
+DATABASE_SSL=true      # ສຳລັບ Supabase / Neon / Railway
+```
+
+ຖ້າບໍ່ໃສ່ ລະບົບຈະໃຊ້ງານປົກກະຕິທຸກຢ່າງ ພຽງແຕ່ບໍ່ສົ່ງຂໍ້ມູນຂຶ້ນອອນລາຍ.
+
+### ວິທີສົ່ງຂໍ້ມູນ
+
+| ວິທີ | ຄຳສັ່ງ / ບ່ອນກົດ |
+| --- | --- |
+| ໜ້າຈໍ | ໜ້າ `ຈັດການຮ້ານ` → ກົດ `🔄 ສົ່ງຂໍ້ມູນຂຶ້ນດຽວນີ້` |
+| ຄຳສັ່ງ | `npm run sync` |
+| ສົ່ງໃໝ່ທັງໝົດ | `npm run sync -- --full` |
+| ອັດຕະໂນມັດ | ຕັ້ງ cron (ເບິ່ງລຸ່ມ) |
+
+ສົ່ງອັດຕະໂນມັດທຸກ 10 ນາທີ — `crontab -e`:
+
+```
+*/10 * * * * /usr/local/bin/npm run sync >> /tmp/pos-sync.log 2>&1
+```
+
+ການສົ່ງແຕ່ລະຄັ້ງຈະສົ່ງ**ສະເພາະຂໍ້ມູນໃໝ່** ຈຶ່ງໄວ ແລະ ປະຢັດອິນເຕີເນັດ.
+ຖ້າສົ່ງບໍ່ໄດ້ (ເນັດຂາດ) ຂໍ້ມູນຈະຄ້າງໄວ້ ແລະ ສົ່ງຂຶ້ນເອງໃນຄັ້ງຕໍ່ໄປ — ການຂາຍບໍ່ໄດ້ຮັບຜົນກະທົບ.
+
+> 🔒 **ລະຫັດຜ່ານບໍ່ຖືກສົ່ງຂຶ້ນອອນລາຍ** — ຖ້າຖານຂໍ້ມູນອອນລາຍຮົ່ວ ບັນຊີຜູ້ໃຊ້ຍັງປອດໄພ.
+
 ## ສຳຮອງຂໍ້ມູນ
 
 ຂໍ້ມູນທັງໝົດຢູ່ໃນໂຟນເດີ `data/` ດຽວ:
@@ -165,13 +232,43 @@ data/shops/SHOP-001/uploads ຮູບສິນຄ້າ ຂອງຮ້ານນ
 ## Technical notes
 
 **Stack:** Next.js 16 (App Router) · React 19 · Tailwind CSS 4 · better-sqlite3 ·
-exceljs · TypeScript
+pg (optional online mirror) · exceljs · TypeScript
 
 > `npm audit` reports a moderate advisory on `uuid` (a transitive dependency of
 > exceljs): a missing buffer bounds check in `v3`/`v5`/`v6` when a `buf` argument is
 > passed. exceljs only ever calls `uuidv4()` with no arguments, so the affected code
 > path is unreachable here. `npm audit fix` can't resolve it without `--force`
 > downgrading exceljs, so it's left in place deliberately.
+
+**The cloud mirror is a push target, not a dependency.** Shops sell from local
+SQLite; [`pushAll()`](src/lib/sync/push.ts) copies data up to PostgreSQL and
+nothing in the selling path ever waits on it. If the network, the credentials or
+the cloud instance fail, the run is logged locally, the CLI exits non-zero for
+cron to notice, and the till carries on — verified by taking a sale immediately
+after three different sync failures.
+
+Append-only tables (sales, sale items, stock movements) use high-water marks so
+each run ships only new rows; small mutable tables (shops, users, products, QR
+codes) are upserted wholesale and reconciled, which also handles deletions
+without needing tombstones. Cloud foreign keys cascade, so deleting a product
+locally removes its movements from the mirror too. Stock is *derived* in the
+mirror from the same movement ledger the local database uses, so the two cannot
+drift. Rows are keyed by `(shop_code, local_id)` because every shop has its own
+SQLite file and reuses the same ids.
+
+Password hashes are deliberately never pushed. The mirror exists for reporting;
+a leaked cloud database must not hand over anyone's credentials.
+
+**Currency is presentation, not conversion.** A shop picks one of five display
+currencies; prices stay plain numbers in the database and nothing is ever
+converted, so there is no exchange rate to go stale. Formatting lives in
+[`src/lib/currency.ts`](src/lib/currency.ts) as a pure function of
+`(code, value)`, reached in the UI through a React context rather than a
+module-level "current currency" — on the server one process serves every shop,
+so a mutable global could format one shop's prices in another's currency.
+Quantities keep their own formatter: stock counts must not gain two decimals
+because the shop switched to dollars. The quick-cash ladder follows the currency
+too, since a 100,000 note and a 100 note are not the same suggestion.
 
 **Tenancy is physical, not a WHERE clause.** Each shop owns
 `data/shops/<CODE>/pos.db` and its own `uploads/` folder; the central
@@ -223,6 +320,21 @@ and the rest still import, all inside one transaction. Header matching is
 alias-based (Lao and English, order-independent), and the stock column is treated as
 an absolute count, recorded as a delta in the movement ledger with the importer's name.
 
+**The tablet till talks bearer tokens, not cookies.** `/api/terminal/*` serves the
+companion tablet app in `../pos-tablet`, which runs on its own origin where a
+`SameSite=Lax` cookie would never be sent. Those routes accept an
+`Authorization: Bearer <session token>` header — the same session rows as the web
+UI — and answer CORS preflight without allowing credentials, so ambient cookie
+auth stays impossible there. They also strip `cost_price` from every response: a
+seller's tablet is the easiest device in the shop to lose, so margins never travel
+to it. Set `POS_ALLOWED_ORIGINS` to restrict which origins may call them.
+
+**Payment QR codes reuse the photo pipeline.** They are rows in the shop's own
+database pointing at images in that shop's upload folder, so they inherit the
+same isolation and cleanup: replacing or deleting a code unlinks the old file.
+The till receives only active codes, and receipts print one only for sales
+actually paid by QR — a cash receipt shouldn't spend thermal paper on it.
+
 **Photos live in each shop's folder, not `public/`.** One backup of `data/` captures
 every database and image together, and photos survive a rebuild. They're served
 through `/api/uploads/[file]`, which reads from the caller's own shop folder and only
@@ -244,12 +356,17 @@ src/
 │   ├── stock/                           ສະຕັອກ
 │   ├── reports/                         ລາຍງານ
 │   ├── users/                           ຜູ້ໃຊ້ງານ (admin)
-│   └── api/                             auth · shops · products · stock
-│                                         sales · uploads · users
-├── components/  Nav · Receipt · ProductImage · ImageUpload
-│               ImportProductsModal · LogoutButton · ui
-└── lib/         systemDb · db · paths · shops · auth · permissions · password
-                 queries · types · excel · importProducts · format · client · uploads
+│   ├── settings/                        ຕັ້ງຄ່າ: ສະກຸນເງິນ + QR
+│   └── api/                             auth · shops · products · stock · sales
+│                                         uploads · users · settings · payment-qr
+│                                         terminal (tablet till)
+├── components/  Nav · Receipt · ProductImage · ImageUpload · QrDisplay
+│               CurrencyProvider · ImportProductsModal · LogoutButton · ui
+├── lib/         systemDb · db · paths · shops · auth · permissions · password
+│               queries · types · currency · paymentQr · terminal · cors
+│               excel · importProducts · format · client · uploads
+│   └── sync/    pg (schema + pool) · push (engine) · state (watermarks)
+└── scripts/sync.ts                      CLI: npm run sync
 data/system.db                           shop register, users, sessions (gitignored)
 data/shops/<CODE>/                       one folder per shop (gitignored)
 ```
@@ -261,14 +378,21 @@ Every route below requires a session; the permission needed matches the matrix a
 | Method | Route | |
 | --- | --- | --- |
 | `POST` | `/api/auth/login` · `/logout` · `/password` | sign in / out / change own password |
+| `GET` `POST` | `/api/sync` | sync status / run a push now (superadmin) |
 | `GET` `POST` | `/api/shops` | list with stats / create (superadmin) |
 | `GET` `PATCH` `DELETE` | `/api/shops/:id` | read / update, extend, on-off / delete (superadmin) |
+| `PATCH` | `/api/settings` | shop currency and receipt details (own shop only) |
+| `GET` `POST` | `/api/payment-qr` | list / create / reorder QR codes |
+| `PATCH` `DELETE` | `/api/payment-qr/:id` | edit / remove a QR code |
 | `GET` `POST` | `/api/users` | list / create (admin) |
 | `GET` `PATCH` `DELETE` | `/api/users/:id` | read / update / delete (admin) |
 | `GET` `POST` | `/api/products` | list / create |
 | `GET` `PATCH` `DELETE` | `/api/products/:id` | read / update / delete |
 | `GET` | `/api/products/lookup?code=` | barcode lookup |
 | `POST` | `/api/products/import` | multipart = preview, JSON rows = commit |
+| `POST` | `/api/terminal/login` · `GET`/`POST` `/session` | tablet till: bearer-token auth |
+| `GET` | `/api/terminal/catalog` · `/image/:file` | tablet till: products, photos |
+| `POST` | `/api/terminal/sales` | tablet till: checkout |
 | `GET` | `/api/products/import/template` | download the .xlsx template |
 | `GET` `POST` | `/api/stock` | movement history / record movement |
 | `GET` `POST` | `/api/sales` | sale history / checkout |

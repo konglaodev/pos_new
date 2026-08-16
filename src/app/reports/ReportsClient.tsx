@@ -4,8 +4,10 @@ import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button, Card, EmptyState, Modal, inputClass } from "@/components/ui";
 import { Receipt, type ReceiptShop } from "@/components/Receipt";
+import type { QrCode } from "@/components/QrDisplay";
 import { api } from "@/lib/client";
-import { PAYMENT_LABEL, dateOnly, dateTime, kip, num, todayISO } from "@/lib/format";
+import { PAYMENT_LABEL, dateOnly, dateTime, num, todayISO } from "@/lib/format";
+import { useMoney } from "@/components/CurrencyProvider";
 import type { DailyReportRow, Sale, SaleWithItems } from "@/lib/types";
 
 type TopRow = { name: string; sku: string; qty: number; revenue: number };
@@ -17,6 +19,7 @@ export function ReportsClient({
   sales,
   top,
   shop,
+  qrCodes,
 }: {
   from: string;
   to: string;
@@ -24,8 +27,10 @@ export function ReportsClient({
   sales: Sale[];
   top: TopRow[];
   shop: ReceiptShop;
+  qrCodes: QrCode[];
 }) {
   const router = useRouter();
+  const { money, num: amount } = useMoney();
   const [range, setRange] = useState({ from, to });
   const [detail, setDetail] = useState<SaleWithItems | null>(null);
   const [loadingId, setLoadingId] = useState<number | null>(null);
@@ -110,8 +115,8 @@ export function ReportsClient({
       </Card>
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Stat label="ຍອດຂາຍລວມ" value={kip(totals.revenue)} tone="text-brand-700" />
-        <Stat label="ກຳໄລເບື້ອງຕົ້ນ" value={kip(totals.profit)} tone="text-emerald-600" />
+        <Stat label="ຍອດຂາຍລວມ" value={money(totals.revenue)} tone="text-brand-700" />
+        <Stat label="ກຳໄລເບື້ອງຕົ້ນ" value={money(totals.profit)} tone="text-emerald-600" />
         <Stat label="ຈຳນວນບິນ" value={`${totals.count} ບິນ`} />
         <Stat label="ສິນຄ້າທີ່ຂາຍໄດ້" value={`${num(totals.items)} ຫົວໜ່ວຍ`} />
       </div>
@@ -151,10 +156,10 @@ export function ReportsClient({
                         {num(d.items_sold)}
                       </td>
                       <td className="tnum px-4 py-2.5 text-right font-semibold text-slate-900">
-                        {num(d.revenue)}
+                        {amount(d.revenue)}
                       </td>
                       <td className="tnum px-4 py-2.5 text-right font-medium text-emerald-600">
-                        {num(d.profit)}
+                        {amount(d.profit)}
                       </td>
                     </tr>
                   ))}
@@ -179,7 +184,7 @@ export function ReportsClient({
                     <div className="tnum text-xs text-slate-500">ຂາຍໄດ້ {num(t.qty)} ຫົວໜ່ວຍ</div>
                   </div>
                   <span className="tnum text-sm font-semibold text-slate-900">
-                    {kip(t.revenue)}
+                    {money(t.revenue)}
                   </span>
                 </li>
               ))}
@@ -218,10 +223,10 @@ export function ReportsClient({
                       {num(s.item_count ?? 0)}
                     </td>
                     <td className="tnum px-4 py-2.5 text-right text-slate-500">
-                      {s.discount > 0 ? num(s.discount) : "—"}
+                      {s.discount > 0 ? amount(s.discount) : "—"}
                     </td>
                     <td className="tnum px-4 py-2.5 text-right font-bold text-slate-900">
-                      {num(s.total)}
+                      {amount(s.total)}
                     </td>
                     <td className="px-4 py-2.5 text-slate-600">
                       {PAYMENT_LABEL[s.payment_method] ?? s.payment_method}
@@ -246,7 +251,7 @@ export function ReportsClient({
       <Modal open={!!detail} title="ລາຍລະອຽດໃບບິນ" onClose={() => setDetail(null)}>
         {detail && (
           <div className="space-y-4">
-            <Receipt sale={detail} shop={shop} />
+            <Receipt sale={detail} shop={shop} qr={qrCodes[0] ?? null} />
             <div className="no-print flex justify-end gap-2 border-t border-slate-200 pt-4">
               <Button variant="secondary" onClick={() => setDetail(null)}>
                 ປິດ
