@@ -12,8 +12,8 @@ export async function POST(req: Request) {
     };
     if (!username?.trim() || !password) return fail("ກະລຸນາປ້ອນຊື່ຜູ້ໃຊ້ ແລະ ລະຫັດຜ່ານ");
 
-    const user = login(username, password);
-    const { token, maxAge } = createSession(user.id);
+    const user = await login(username, password);
+    const { token, maxAge } = await createSession(user.id);
 
     const res = NextResponse.json({ user });
     res.cookies.set(SESSION_COOKIE, token, {

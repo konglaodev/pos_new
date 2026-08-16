@@ -1,4 +1,4 @@
-import { getShopDb } from "./db";
+import { prisma } from "./prisma";
 import { createProduct, getProduct, listProducts, PosError, updateProduct } from "./queries";
 import type { ImportRow } from "./excel";
 
@@ -20,8 +20,12 @@ export type ImportReview = {
  * Check every row against the live catalogue without writing anything.
  * The UI shows this first so nobody overwrites their catalogue by accident.
  */
-export function reviewImport(shop: string, rows: ImportRow[], skippedBlank = 0): ImportReview {
-  const bySku = new Map(listProducts(shop).map((p) => [p.sku.toLowerCase(), p]));
+export async function reviewImport(
+  shopId: number,
+  rows: ImportRow[],
+  skippedBlank = 0,
+): Promise<ImportReview> {
+  const bySku = new Map((await listProducts(shopId)).map((p) => [p.sku.toLowerCase(), p]));
   const seen = new Map<string, number>();
 
   const reviewed: ReviewRow[] = rows.map((row) => {
@@ -90,17 +94,17 @@ export type ImportResult = {
  * failing the whole file, and the write happens in a single transaction so a
  * mid-file problem leaves the catalogue untouched.
  */
-export function commitImport(shop: string, rows: ImportRow[], by: string): ImportResult {
-  const db = getShopDb(shop);
-  const review = reviewImport(shop, rows);
+export async function commitImport(
+  shopId: number,
+  rows: ImportRow[],
+  by: string,
+): Promise<ImportResult> {
+  const review = await reviewImport(shopId, rows);
   const usable = review.rows.filter((r) => r.action !== "error");
 
   if (usable.length === 0) throw new PosError("ບໍ່ມີແຖວທີ່ນຳເຂົ້າໄດ້");
 
   const note = `ນຳເຂົ້າຈາກ Excel ໂດຍ ${by}`;
-  const addMovement = db.prepare(
-    "INSERT INTO stock_movements (product_id, type, qty, note) VALUES (?, ?, ?, ?)",
-  );
 
   const result: ImportResult = {
     created: 0,
@@ -109,8 +113,7 @@ export function commitImport(shop: string, rows: ImportRow[], by: string): Impor
     skipped: review.summary.error,
   };
 
-  db.transaction(() => {
-    for (const row of usable) {
+  for (const row of usable) {
       const payload = {
         sku: row.sku,
         name: row.name.trim() || row.current!.name,
@@ -125,33 +128,37 @@ export function commitImport(shop: string, rows: ImportRow[], by: string): Impor
 
       let productId: number;
       if (row.action === "create") {
-        productId = createProduct(shop, { ...payload, price: row.price ?? 0 }).id;
+      productId = (await createProduct(shopId, { ...payload, price: row.price ?? 0 })).id;
         result.created++;
       } else {
-        const existing = listProductBySku(shop, row.sku);
+        const existing = await prisma.product.findFirst({
+          where: { shopId, sku: { equals: row.sku, mode: "insensitive" } },
+          select: { id: true },
+        });
         if (!existing) continue;
-        updateProduct(shop, existing.id, payload);
+        await updateProduct(shopId, existing.id, payload);
         productId = existing.id;
         result.updated++;
       }
 
       // The stock column is an absolute count, so record the difference.
       if (row.stock !== null && !Number.isNaN(row.stock)) {
-        const currentStock = getProduct(shop, productId)?.stock ?? 0;
+        const currentStock = (await getProduct(shopId, productId))?.stock ?? 0;
         const delta = row.stock - currentStock;
         if (delta !== 0) {
-          addMovement.run(productId, row.action === "create" ? "in" : "adjust", delta, note);
+          await prisma.stockMovement.create({
+            data: {
+              shopId,
+              productId,
+              type: row.action === "create" ? "in" : "adjust",
+              qty: delta,
+              note,
+            },
+          });
           result.stockAdjusted++;
         }
       }
-    }
-  })();
+  }
 
   return result;
-}
-
-function listProductBySku(shop: string, sku: string) {
-  return getShopDb(shop)
-    .prepare("SELECT id FROM products WHERE sku = ? COLLATE NOCASE")
-    .get(sku) as { id: number } | undefined;
 }

@@ -1,20 +1,17 @@
 import { requireAuth } from "@/lib/auth";
-import { listShops, shopStats } from "@/lib/shops";
-import { isSyncConfigured } from "@/lib/sync/pg";
-import { recentRuns } from "@/lib/sync/state";
-import { SyncPanel } from "@/components/SyncPanel";
+import { allShopStats, listShops } from "@/lib/shops";
 import { ShopsClient } from "./ShopsClient";
 
 export const dynamic = "force-dynamic";
 
 export default async function ShopsPage() {
   await requireAuth("shops.manage");
-  const shops = listShops().map((shop) => ({ ...shop, stats: shopStats(shop) }));
 
-  return (
-    <div className="space-y-4">
-      <ShopsClient shops={shops} />
-      <SyncPanel configured={isSyncConfigured()} runs={recentRuns(10)} />
-    </div>
-  );
+  const [shops, stats] = await Promise.all([listShops(), allShopStats()]);
+  const rows = shops.map((shop) => ({
+    ...shop,
+    stats: stats.get(shop.id) ?? { users: 0, products: 0, sales: 0, revenue: 0 },
+  }));
+
+  return <ShopsClient shops={rows} />;
 }

@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 export async function GET() {
   try {
     const { shop } = await requireApiShop("users.manage");
-    return NextResponse.json(listUsers(shop.id));
+    return NextResponse.json(await listUsers(shop.id));
   } catch (err) {
     return fail(err);
   }
@@ -34,7 +34,7 @@ export async function POST(req: Request) {
     if (problem) return fail(problem);
 
     return NextResponse.json(
-      createUser({
+      await createUser({
         username: body.username,
         name: body.name,
         role: body.role,

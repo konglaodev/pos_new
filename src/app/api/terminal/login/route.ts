@@ -23,7 +23,7 @@ export async function POST(req: Request) {
       return withCors(fail("ກະລຸນາປ້ອນຊື່ຜູ້ໃຊ້ ແລະ ລະຫັດຜ່ານ"), req);
     }
 
-    const user = login(username, password);
+    const user = await login(username, password);
 
     // Only accounts that may actually sell can claim a till.
     if (!user.shop || !can(user.role, "sell")) {
@@ -38,7 +38,7 @@ export async function POST(req: Request) {
       );
     }
 
-    const { token, maxAge } = createSession(user.id);
+    const { token, maxAge } = await createSession(user.id);
     return withCors(
       NextResponse.json({
         token,

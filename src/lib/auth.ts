@@ -1,9 +1,9 @@
 import { randomBytes } from "node:crypto";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { getSystemDb } from "./systemDb";
+import { prisma } from "./prisma";
 import { hashPassword, verifyPassword } from "./password";
-import { withStatus, type Shop, type ShopWithStatus } from "./shops";
+import { withStatus, type ShopWithStatus } from "./shops";
 import { can, landingFor, type Permission, type Role, type ShopRole } from "./permissions";
 
 export const SESSION_COOKIE = "pos_session";
@@ -29,6 +29,12 @@ export type ManagedUser = {
   updated_at: string;
 };
 
+/**
+ * A user known to belong to a shop, so its role can never be "superadmin".
+ * True by construction: superadmins have shopId null.
+ */
+export type ShopUser = Omit<ManagedUser, "role"> & { role: ShopRole };
+
 export class AuthError extends Error {
   constructor(
     public status: number,
@@ -38,39 +44,53 @@ export class AuthError extends Error {
   }
 }
 
+type UserRow = {
+  id: number;
+  username: string;
+  name: string;
+  role: string;
+  shopId: number | null;
+  active: boolean;
+  createdAt: Date;
+  updatedAt: Date;
+};
+
+const shapeUser = (u: UserRow): ManagedUser => ({
+  id: u.id,
+  username: u.username,
+  name: u.name,
+  role: u.role as Role,
+  shop_id: u.shopId,
+  active: u.active ? 1 : 0,
+  created_at: u.createdAt.toISOString(),
+  updated_at: u.updatedAt.toISOString(),
+});
+
 /* -------------------------------- sessions ------------------------------- */
 
-function purgeExpired() {
-  getSystemDb()
-    .prepare("DELETE FROM sessions WHERE expires_at <= datetime('now','localtime')")
-    .run();
+async function purgeExpired() {
+  await prisma.session.deleteMany({ where: { expiresAt: { lte: new Date() } } });
 }
 
-export function createSession(userId: number): { token: string; maxAge: number } {
+export async function createSession(userId: number): Promise<{ token: string; maxAge: number }> {
   const token = randomBytes(32).toString("hex");
-  getSystemDb()
-    .prepare(
-      `INSERT INTO sessions (token, user_id, expires_at)
-       VALUES (?, ?, datetime('now','localtime', ?))`,
-    )
-    .run(token, userId, `+${SESSION_DAYS} days`);
+  const expiresAt = new Date(Date.now() + SESSION_DAYS * 86_400_000);
+  await prisma.session.create({ data: { token, userId, expiresAt } });
   return { token, maxAge: SESSION_DAYS * 24 * 60 * 60 };
 }
 
-export function destroySession(token: string) {
-  getSystemDb().prepare("DELETE FROM sessions WHERE token = ?").run(token);
+export async function destroySession(token: string) {
+  await prisma.session.deleteMany({ where: { token } });
 }
 
 /** Log every device out — used when a password changes. */
-export function destroyUserSessions(userId: number) {
-  getSystemDb().prepare("DELETE FROM sessions WHERE user_id = ?").run(userId);
+export async function destroyUserSessions(userId: number) {
+  await prisma.session.deleteMany({ where: { userId } });
 }
 
 /** Log out every member of a shop — used when a shop is switched off. */
-export function destroyShopSessions(shopId: number) {
-  getSystemDb()
-    .prepare("DELETE FROM sessions WHERE user_id IN (SELECT id FROM users WHERE shop_id = ?)")
-    .run(shopId);
+export async function destroyShopSessions(shopId: number) {
+  await prisma.session.deleteMany({ where: { user: { shopId } } });
 }
 
 /**
@@ -91,30 +111,22 @@ export async function getCurrentUser(): Promise<AuthUser | null> {
   const token = await currentToken();
   if (!token) return null;
 
-  const row = getSystemDb()
-    .prepare(
-      `SELECT u.id, u.username, u.name, u.role, u.active, u.shop_id
-       FROM sessions s JOIN users u ON u.id = s.user_id
-       WHERE s.token = ? AND s.expires_at > datetime('now','localtime')`,
-    )
-    .get(token) as
-    | { id: number; username: string; name: string; role: Role; active: number; shop_id: number | null }
-    | undefined;
+  const session = await prisma.session.findUnique({
+    where: { token },
+    include: { user: { include: { shop: true } } },
+  });
 
+  if (!session || session.expiresAt <= new Date()) return null;
   // A deactivated account loses access immediately, session or not.
-  if (!row || row.active !== 1) return null;
+  if (!session.user.active) return null;
 
-  let shop: ShopWithStatus | null = null;
-  if (row.shop_id !== null) {
-    const shopRow = getSystemDb().prepare("SELECT * FROM shops WHERE id = ?").get(row.shop_id) as
-      | Shop
-      | undefined;
-    // A shop-scoped user whose shop vanished has nowhere to work.
-    if (!shopRow) return null;
-    shop = withStatus(shopRow);
-  }
-
-  return { id: row.id, username: row.username, name: row.name, role: row.role, shop };
+  return {
+    id: session.user.id,
+    username: session.user.username,
+    name: session.user.name,
+    role: session.user.role as Role,
+    shop: session.user.shop ? withStatus(session.user.shop) : null,
+  };
 }
 
 /* --------------------------------- guards -------------------------------- */
@@ -195,102 +207,85 @@ function recordFailure(username: string, now: number) {
   }
 }
 
-export function login(username: string, password: string, now = Date.now()): AuthUser {
+export async function login(
+  username: string,
+  password: string,
+  now = Date.now(),
+): Promise<AuthUser> {
   const key = username.trim().toLowerCase();
   if (tooManyAttempts(key, now))
     throw new AuthError(429, "ພະຍາຍາມຫຼາຍເກີນໄປ ກະລຸນາລໍຖ້າ 5 ນາທີ");
 
-  const row = getSystemDb()
-    .prepare("SELECT * FROM users WHERE username = ? COLLATE NOCASE")
-    .get(key) as
-    | {
-        id: number;
-        username: string;
-        name: string;
-        role: Role;
-        password_hash: string;
-        active: number;
-        shop_id: number | null;
-      }
-    | undefined;
+  const row = await prisma.user.findFirst({
+    where: { username: { equals: key, mode: "insensitive" } },
+    include: { shop: true },
+  });
 
   // Same message either way so the form can't be used to discover usernames.
   const invalid = new AuthError(401, "ຊື່ຜູ້ໃຊ້ ຫຼື ລະຫັດຜ່ານບໍ່ຖືກຕ້ອງ");
-  if (!row || !verifyPassword(password, row.password_hash)) {
+  if (!row || !verifyPassword(password, row.passwordHash)) {
     recordFailure(key, now);
     throw invalid;
   }
-  if (row.active !== 1) throw new AuthError(403, "ບັນຊີນີ້ຖືກປິດການໃຊ້ງານ");
-
-  let shop: ShopWithStatus | null = null;
-  if (row.shop_id !== null) {
-    const shopRow = getSystemDb().prepare("SELECT * FROM shops WHERE id = ?").get(row.shop_id) as
-      | Shop
-      | undefined;
-    if (!shopRow) throw new AuthError(403, "ບໍ່ພົບຮ້ານຂອງບັນຊີນີ້");
-    shop = withStatus(shopRow);
-  }
+  if (!row.active) throw new AuthError(403, "ບັນຊີນີ້ຖືກປິດການໃຊ້ງານ");
+  if (row.shopId !== null && !row.shop) throw new AuthError(403, "ບໍ່ພົບຮ້ານຂອງບັນຊີນີ້");
 
   attempts.delete(key);
-  purgeExpired();
+  await purgeExpired();
+
   // A blocked shop can still sign in — the notice page explains why and shows
   // the expiry date, which is more useful than a bare login failure.
-  return { id: row.id, username: row.username, name: row.name, role: row.role, shop };
+  return {
+    id: row.id,
+    username: row.username,
+    name: row.name,
+    role: row.role as Role,
+    shop: row.shop ? withStatus(row.shop) : null,
+  };
 }
 
 /* ------------------------------ user management -------------------------- */
 
-const USER_COLUMNS =
-  "id, username, name, role, shop_id, active, created_at, updated_at";
-
-/**
- * A user known to belong to a shop, so its role can never be "superadmin".
- * True by construction: superadmins have shop_id NULL.
- */
-export type ShopUser = Omit<ManagedUser, "role"> & { role: ShopRole };
-
 /** Users of one shop. Superadmins are never listed inside a shop. */
-export function listUsers(shopId: number): ShopUser[] {
-  return getSystemDb()
-    .prepare(`SELECT ${USER_COLUMNS} FROM users WHERE shop_id = ? ORDER BY role, username`)
-    .all(shopId) as ShopUser[];
+export async function listUsers(shopId: number): Promise<ShopUser[]> {
+  const rows = await prisma.user.findMany({
+    where: { shopId },
+    orderBy: [{ role: "asc" }, { username: "asc" }],
+  });
+  return rows.map(shapeUser) as ShopUser[];
 }
 
-export function getUser(id: number): ManagedUser | undefined {
-  return getSystemDb()
-    .prepare(`SELECT ${USER_COLUMNS} FROM users WHERE id = ?`)
-    .get(id) as ManagedUser | undefined;
+export async function getUser(id: number): Promise<ManagedUser | undefined> {
+  const row = await prisma.user.findUnique({ where: { id } });
+  return row ? shapeUser(row) : undefined;
 }
 
-export function createUser(input: {
+export async function createUser(input: {
   username: string;
   password: string;
   name: string;
   role: ShopRole;
   shopId: number;
   active?: boolean;
-}): ManagedUser {
-  const res = getSystemDb()
-    .prepare(
-      "INSERT INTO users (username, password_hash, name, role, shop_id, active) VALUES (?, ?, ?, ?, ?, ?)",
-    )
-    .run(
-      input.username.trim(),
-      hashPassword(input.password),
-      input.name.trim(),
-      input.role,
-      input.shopId,
-      input.active === false ? 0 : 1,
-    );
-  return getUser(res.lastInsertRowid as number)!;
+}): Promise<ManagedUser> {
+  const row = await prisma.user.create({
+    data: {
+      username: input.username.trim(),
+      passwordHash: hashPassword(input.password),
+      name: input.name.trim(),
+      role: input.role,
+      shopId: input.shopId,
+      active: input.active !== false,
+    },
+  });
+  return shapeUser(row);
 }
 
-export function updateUser(
+export async function updateUser(
   id: number,
   input: { username?: string; name?: string; role?: ShopRole; active?: boolean; password?: string },
-): ManagedUser | undefined {
-  const db = getSystemDb();
-  const current = getUser(id);
+): Promise<ManagedUser | undefined> {
+  const current = await prisma.user.findUnique({ where: { id } });
   if (!current) return undefined;
 
   // Never let a shop's last admin be demoted or switched off — that would lock
@@ -298,55 +293,65 @@ export function updateUser(
   const losingAdmin =
     current.role === "admin" &&
     ((input.role !== undefined && input.role !== "admin") || input.active === false);
-  if (losingAdmin && current.shop_id !== null && countActiveAdmins(current.shop_id) <= 1) {
+  if (losingAdmin && current.shopId !== null && (await countActiveAdmins(current.shopId)) <= 1) {
     throw new AuthError(400, "ຮ້ານນີ້ຕ້ອງມີຜູ້ດູແລລະບົບຢ່າງໜ້ອຍ 1 ຄົນ");
   }
 
-  db.prepare(
-    `UPDATE users SET username = @username, name = @name, role = @role, active = @active,
-       updated_at = datetime('now','localtime')
-     WHERE id = @id`,
-  ).run({
-    id,
-    username: (input.username ?? current.username).trim(),
-    name: (input.name ?? current.name).trim(),
-    role: input.role ?? current.role,
-    active: input.active === undefined ? current.active : input.active ? 1 : 0,
+  const row = await prisma.user.update({
+    where: { id },
+    data: {
+      username: (input.username ?? current.username).trim(),
+      name: (input.name ?? current.name).trim(),
+      role: input.role ?? current.role,
+      active: input.active === undefined ? current.active : input.active,
+      ...(input.password ? { passwordHash: hashPassword(input.password) } : {}),
+    },
   });
-
-  if (input.password) setPassword(id, input.password);
-  return getUser(id);
+  return shapeUser(row);
 }
 
-export function setPassword(id: number, password: string) {
-  getSystemDb()
-    .prepare(
-      "UPDATE users SET password_hash = ?, updated_at = datetime('now','localtime') WHERE id = ?",
-    )
-    .run(hashPassword(password), id);
+export async function setPassword(id: number, password: string) {
+  await prisma.user.update({ where: { id }, data: { passwordHash: hashPassword(password) } });
 }
 
-export function verifyUserPassword(id: number, password: string): boolean {
-  const row = getSystemDb().prepare("SELECT password_hash FROM users WHERE id = ?").get(id) as
-    | { password_hash: string }
-    | undefined;
-  return !!row && verifyPassword(password, row.password_hash);
+export async function verifyUserPassword(id: number, password: string): Promise<boolean> {
+  const row = await prisma.user.findUnique({ where: { id }, select: { passwordHash: true } });
+  return !!row && verifyPassword(password, row.passwordHash);
 }
 
-export function deleteUser(id: number): boolean {
-  const user = getUser(id);
+export async function deleteUser(id: number): Promise<boolean> {
+  const user = await prisma.user.findUnique({ where: { id } });
   if (!user) return false;
-  if (user.role === "admin" && user.shop_id !== null && countActiveAdmins(user.shop_id) <= 1)
+  if (user.role === "admin" && user.shopId !== null && (await countActiveAdmins(user.shopId)) <= 1)
     throw new AuthError(400, "ຮ້ານນີ້ຕ້ອງມີຜູ້ດູແລລະບົບຢ່າງໜ້ອຍ 1 ຄົນ");
 
-  return getSystemDb().prepare("DELETE FROM users WHERE id = ?").run(id).changes > 0;
+  await prisma.user.delete({ where: { id } });
+  return true;
 }
 
-function countActiveAdmins(shopId: number): number {
-  const { n } = getSystemDb()
-    .prepare(
-      "SELECT COUNT(*) AS n FROM users WHERE role = 'admin' AND active = 1 AND shop_id = ?",
-    )
-    .get(shopId) as { n: number };
-  return n;
+function countActiveAdmins(shopId: number): Promise<number> {
+  return prisma.user.count({ where: { shopId, role: "admin", active: true } });
+}
+
+/* --------------------------------- bootstrap ----------------------------- */
+
+export const DEFAULT_SUPERADMIN = {
+  username: "superadmin",
+  password: "super123",
+  name: "ຜູ້ດູແລລະບົບໃຫຍ່",
+};
+
+/** Make sure there is always someone who can create the first shop. */
+export async function ensureSuperadmin() {
+  const existing = await prisma.user.count({ where: { role: "superadmin" } });
+  if (existing > 0) return;
+
+  await prisma.user.create({
+    data: {
+      username: DEFAULT_SUPERADMIN.username,
+      passwordHash: hashPassword(DEFAULT_SUPERADMIN.password),
+      name: DEFAULT_SUPERADMIN.name,
+      role: "superadmin",
+    },
+  });
 }

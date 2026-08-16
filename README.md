@@ -1,19 +1,25 @@
 # ລະບົບຂາຍໜ້າຮ້ານ (POS)
 
 ລະບົບ POS ຫຼາຍຮ້ານ — ຈັດການຂໍ້ມູນສິນຄ້າ, ສະຕັອກ, ການຂາຍ ແລະ ລາຍງານ.
-ຮອງຮັບຫຼາຍຮ້ານໃນລະບົບດຽວ ໂດຍແຕ່ລະຮ້ານມີຖານຂໍ້ມູນຂອງຕົນເອງ ແລະ ກຳນົດອາຍຸການໃຊ້ງານໄດ້.
-ສ້າງດ້ວຍ Next.js 16 + SQLite. ຂໍ້ມູນເກັບໄວ້ໃນເຄື່ອງ ບໍ່ຕ້ອງໃຊ້ອິນເຕີເນັດ.
+ຮອງຮັບຫຼາຍຮ້ານໃນລະບົບດຽວ ພ້ອມກຳນົດອາຍຸການໃຊ້ງານແຕ່ລະຮ້ານໄດ້.
+ສ້າງດ້ວຍ **Next.js 16 + Prisma + PostgreSQL** — ຂໍ້ມູນທັງໝົດຢູ່ໃນຖານຂໍ້ມູນອອນລາຍ.
+
+> ⚠️ **ຕ້ອງມີອິນເຕີເນັດ** — ລະບົບອ່ານ-ຂຽນຖານຂໍ້ມູນອອນລາຍໂດຍກົງ.
+> ຖ້າເນັດຂາດ ຫຼື ຖານຂໍ້ມູນລົ້ມ ຈະຂາຍບໍ່ໄດ້ຈົນກວ່າຈະກັບມາ.
 
 ## ເລີ່ມໃຊ້ງານ
 
 ```bash
 npm install
+cp .env.example .env.local     # ຕື່ມ DATABASE_URL
+npx prisma db push             # ສ້າງຕາຕະລາງໃນ PostgreSQL
 npm run dev
 ```
 
 ເປີດ http://localhost:3000
 
-ຄັ້ງທຳອິດທີ່ເປີດ ລະບົບຈະສ້າງຖານຂໍ້ມູນສູນກາງ `data/system.db` ໃຫ້ອັດຕະໂນມັດ.
+ຕ້ອງມີ `DATABASE_URL` ຊີ້ໄປຫາ PostgreSQL — ໃຊ້ Prisma Postgres, Supabase, Neon
+ຫຼື ຕິດຕັ້ງໃນເຄື່ອງກໍ່ໄດ້.
 
 ### ບັນຊີເລີ່ມຕົ້ນ
 
@@ -168,103 +174,49 @@ QR ຈະສະແດງ 3 ບ່ອນ:
 ຊື່ຮ້ານ, ທີ່ຢູ່, ເບີໂທ ແລະ ເລກຜູ້ເສຍພາສີ ທີ່ພິມໃສ່ໃບບິນ ມາຈາກຂໍ້ມູນຮ້ານ —
 ແກ້ໄດ້ທີ່ໜ້າ `/shops` (ຜູ້ດູແລລະບົບໃຫຍ່).
 
+## ເວັບລາຍງານອອນລາຍ
+
+ມີເວັບແຍກຕ່າງຫາກຢູ່ [`../pos-dashboard`](../pos-dashboard) ສຳລັບເບິ່ງລາຍງານທຸກຮ້ານ
+ຈາກທຸກບ່ອນ — ອ່ານຂໍ້ມູນຈາກ PostgreSQL ທີ່ລະບົບນີ້ສົ່ງຂຶ້ນໄປ ແລະ deploy ຂຶ້ນ Vercel ໄດ້.
+
 ## ແອັບແທັບເລັດສຳລັບພະນັກງານຂາຍ
 
 ມີແອັບແຍກຕ່າງຫາກຢູ່ໂຟນເດີ [`../pos-tablet`](../pos-tablet) ສຳລັບໃຊ້ເທິງແທັບເລັດ —
 ຕິດຕັ້ງໃສ່ໜ້າຈໍຫຼັກໄດ້ ແລະ ເຊື່ອມຕໍ່ມາຫາລະບົບນີ້ຜ່ານ Wi-Fi.
 ພະນັກງານໃຊ້ບັນຊີເດີມ ແລະ ການຂາຍຈະເຂົ້າລາຍງານຂອງຮ້ານທັນທີ.
 
-## ☁️ ຖານຂໍ້ມູນອອນລາຍ (PostgreSQL)
+## ☁️ ຖານຂໍ້ມູນ
 
-ລະບົບຂາຍຍັງໃຊ້ຂໍ້ມູນ **ໃນເຄື່ອງ** ຕະຫຼອດ ຈຶ່ງຂາຍໄດ້ຕໍ່ເນື່ອງເຖິງອິນເຕີເນັດຈະຂາດ.
-ນອກຈາກນັ້ນ ຍັງສົ່ງສຳເນົາຂຶ້ນ PostgreSQL ອອນລາຍໄດ້ ເພື່ອ:
+ທຸກຢ່າງເກັບຢູ່ PostgreSQL ດຽວ — ຮ້ານ, ຜູ້ໃຊ້, ສິນຄ້າ, ສະຕັອກ, ການຂາຍ
+ແລະ **ຮູບພາບ** (ເກັບເປັນ bytea ໃນຖານຂໍ້ມູນ ບໍ່ແມ່ນໄຟລ໌ໃນເຄື່ອງ).
 
-- ເບິ່ງລາຍງານທຸກຮ້ານພ້ອມກັນຈາກບ່ອນໃດກໍ່ໄດ້
-- ສຳຮອງຂໍ້ມູນນອກສະຖານທີ່ (ຄອມພິວເຕີຮ້ານເສຍກໍ່ຍັງມີຂໍ້ມູນ)
-- ຕິດຕາມສະຖານະ ແລະ ອາຍຸການໃຊ້ງານຂອງທຸກຮ້ານ
+ໝາຍຄວາມວ່າ:
 
-### ຕັ້ງຄ່າ
+- ເປີດຈາກຫຼາຍເຄື່ອງ ຫຼາຍສາຂາ ກໍ່ເຫັນຂໍ້ມູນຊຸດດຽວກັນ
+- ສຳຮອງຂໍ້ມູນ = backup ຖານຂໍ້ມູນ (ຜູ້ໃຫ້ບໍລິການສ່ວນຫຼາຍເຮັດໃຫ້ອັດຕະໂນມັດ)
+- deploy ຂຶ້ນ Vercel ໄດ້ ເພາະບໍ່ຕ້ອງໃຊ້ໄຟລ໌ໃນເຄື່ອງອີກຕໍ່ໄປ
 
-ໃສ່ທີ່ຢູ່ຖານຂໍ້ມູນໃນໄຟລ໌ `.env.local`:
+### ຂຶ້ນ Vercel
 
-```bash
-DATABASE_URL=postgresql://user:password@host:5432/pos_cloud
-DATABASE_SSL=true      # ສຳລັບ Supabase / Neon / Railway
-```
-
-ຖ້າບໍ່ໃສ່ ລະບົບຈະໃຊ້ງານປົກກະຕິທຸກຢ່າງ ພຽງແຕ່ບໍ່ສົ່ງຂໍ້ມູນຂຶ້ນອອນລາຍ.
-
-### ວິທີສົ່ງຂໍ້ມູນ
-
-| ວິທີ | ຄຳສັ່ງ / ບ່ອນກົດ |
-| --- | --- |
-| ໜ້າຈໍ | ໜ້າ `ຈັດການຮ້ານ` → ກົດ `🔄 ສົ່ງຂໍ້ມູນຂຶ້ນດຽວນີ້` |
-| ຄຳສັ່ງ | `npm run sync` |
-| ສົ່ງໃໝ່ທັງໝົດ | `npm run sync -- --full` |
-| ອັດຕະໂນມັດ | ຕັ້ງ cron (ເບິ່ງລຸ່ມ) |
-
-ສົ່ງອັດຕະໂນມັດທຸກ 10 ນາທີ — `crontab -e`:
-
-```
-*/10 * * * * /usr/local/bin/npm run sync >> /tmp/pos-sync.log 2>&1
-```
-
-ການສົ່ງແຕ່ລະຄັ້ງຈະສົ່ງ**ສະເພາະຂໍ້ມູນໃໝ່** ຈຶ່ງໄວ ແລະ ປະຢັດອິນເຕີເນັດ.
-ຖ້າປ່ຽນໄປໃຊ້ຖານຂໍ້ມູນອອນລາຍໜ່ວຍໃໝ່ ລະບົບຈະຮູ້ເອງ ແລະ ສົ່ງຂໍ້ມູນທັງໝົດຂຶ້ນໃໝ່ໃຫ້ອັດຕະໂນມັດ.
-ຖ້າສົ່ງບໍ່ໄດ້ (ເນັດຂາດ) ຂໍ້ມູນຈະຄ້າງໄວ້ ແລະ ສົ່ງຂຶ້ນເອງໃນຄັ້ງຕໍ່ໄປ — ການຂາຍບໍ່ໄດ້ຮັບຜົນກະທົບ.
-
-> 🔒 **ລະຫັດຜ່ານບໍ່ຖືກສົ່ງຂຶ້ນອອນລາຍ** — ຖ້າຖານຂໍ້ມູນອອນລາຍຮົ່ວ ບັນຊີຜູ້ໃຊ້ຍັງປອດໄພ.
+push ຂຶ້ນ GitHub → Vercel New Project → ໃສ່ `DATABASE_URL` → Deploy.
 
 ## ສຳຮອງຂໍ້ມູນ
 
-ຂໍ້ມູນທັງໝົດຢູ່ໃນໂຟນເດີ `data/` ດຽວ:
-
-```
-data/system.db              ທະບຽນຮ້ານ + ຜູ້ໃຊ້ + session
-data/shops/SHOP-001/pos.db  ສິນຄ້າ, ສະຕັອກ, ການຂາຍ ຂອງຮ້ານນັ້ນ
-data/shops/SHOP-001/uploads ຮູບສິນຄ້າ ຂອງຮ້ານນັ້ນ
-```
-
-ສຳຮອງທັງໝົດ = copy ໂຟນເດີ `data/`.
-ສຳຮອງຮ້ານດຽວ = copy ໂຟນເດີ `data/shops/<ລະຫັດຮ້ານ>/`.
+ຂໍ້ມູນທັງໝົດຢູ່ໃນ PostgreSQL — ສຳຮອງດ້ວຍ `pg_dump` ຫຼື ໃຊ້ backup
+ຂອງຜູ້ໃຫ້ບໍລິການ. ໂຟນເດີ `data/` ເປັນພຽງຂໍ້ມູນເກົ່າກ່ອນຍ້າຍ ບໍ່ໄດ້ໃຊ້ແລ້ວ.
 
 ---
 
 ## Technical notes
 
-**Stack:** Next.js 16 (App Router) · React 19 · Tailwind CSS 4 · better-sqlite3 ·
-pg (optional online mirror) · exceljs · TypeScript
+**Stack:** Next.js 16 (App Router) · React 19 · Tailwind CSS 4 · Prisma 7 ·
+PostgreSQL · exceljs · TypeScript
 
 > `npm audit` reports a moderate advisory on `uuid` (a transitive dependency of
 > exceljs): a missing buffer bounds check in `v3`/`v5`/`v6` when a `buf` argument is
 > passed. exceljs only ever calls `uuidv4()` with no arguments, so the affected code
 > path is unreachable here. `npm audit fix` can't resolve it without `--force`
 > downgrading exceljs, so it's left in place deliberately.
-
-**The cloud mirror is a push target, not a dependency.** Shops sell from local
-SQLite; [`pushAll()`](src/lib/sync/push.ts) copies data up to PostgreSQL and
-nothing in the selling path ever waits on it. If the network, the credentials or
-the cloud instance fail, the run is logged locally, the CLI exits non-zero for
-cron to notice, and the till carries on — verified by taking a sale immediately
-after three different sync failures.
-
-Append-only tables (sales, sale items, stock movements) use high-water marks so
-each run ships only new rows; small mutable tables (shops, users, products, QR
-codes) are upserted wholesale and reconciled, which also handles deletions
-without needing tombstones. Cloud foreign keys cascade, so deleting a product
-locally removes its movements from the mirror too. Stock is *derived* in the
-mirror from the same movement ledger the local database uses, so the two cannot
-drift. Rows are keyed by `(shop_code, local_id)` because every shop has its own
-SQLite file and reuses the same ids.
-
-Watermarks are stamped with a hash of the target host and database. Point the
-app at a different mirror and they are cleared automatically, because a
-watermark saying "sales up to #20 are sent" is a lie about a database that has
-never seen them — without this, switching providers silently leaves the new
-mirror with no sales history at all.
-
-Password hashes are deliberately never pushed. The mirror exists for reporting;
-a leaked cloud database must not hand over anyone's credentials.
 
 **Currency is presentation, not conversion.** A shop picks one of five display
 currencies; prices stay plain numbers in the database and nothing is ever
@@ -277,14 +229,18 @@ Quantities keep their own formatter: stock counts must not gain two decimals
 because the shop switched to dollars. The quick-cash ladder follows the currency
 too, since a 100,000 note and a 100 note are not the same suggestion.
 
-**Tenancy is physical, not a WHERE clause.** Each shop owns
-`data/shops/<CODE>/pos.db` and its own `uploads/` folder; the central
-`data/system.db` holds only the shop register, users and sessions. Every query
-takes the shop code and opens that shop's file, so there is no query a bug could
-write that returns another shop's rows. Shop codes are validated against
-`/^[A-Z0-9][A-Z0-9-]{1,19}$/` before being used as a directory name, which is also
-what stops traversal. Row ids restart per shop — sale `#1` exists in every shop and
-means something different in each.
+**Tenancy is row-level, and that is the main risk this design accepts.** Shops
+used to be separate SQLite files, which made isolation physical. In one shared
+database it is only as strong as the `WHERE` clauses, so every function in
+[`queries.ts`](src/lib/queries.ts) takes `shopId` as its **first, required**
+argument, and that value always comes from the session — never from anything the
+client sent. Uniqueness that matters is scoped per shop
+(`@@unique([shopId, sku])`, `@@unique([shopId, code])`) rather than global.
+
+This is verified rather than assumed: a second shop was created and confirmed
+unable to read, edit, delete, sell, restock, or fetch the photo of another
+shop's product by id, and unable to touch another shop's users or sales — every
+attempt returns 404 rather than leaking existence.
 
 **Expiry is derived, never a stored flag.** A shop's status is computed from
 `expires_at` against today plus its manual `active` switch, so nothing has to run on
@@ -306,8 +262,17 @@ together — so a failure mid-way leaves nothing behind.
 **Costs are snapshotted.** `sale_items` stores the price *and* cost at the moment of
 sale, so profit reports stay accurate even after a product is repriced.
 
-Timestamps are stored as local time (`datetime('now','localtime')`) so daily reports
-match the shop's calendar day rather than UTC.
+**Timestamps are absolute; days are local.** PostgreSQL stores `timestamptz`, but
+a shop's "today" is a calendar day in its own timezone, so daily reports and
+sale numbering resolve the day through `POS_TIMEZONE` (default `Asia/Vientiane`)
+in [`time.ts`](src/lib/time.ts) and, for the report aggregate, an explicit
+`AT TIME ZONE` in SQL. Grouping in UTC would push an evening sale in Vientiane
+onto the previous day's report.
+
+**Prisma returns `Decimal`, not `number`.** Adding two `Decimal`s with `+`
+concatenates strings, so every money value is passed through `toNumber()` at the
+boundary in [`prisma.ts`](src/lib/prisma.ts) rather than being guarded at each
+call site.
 
 **Auth is server-enforced, not just hidden in the UI.** Every page calls
 `requireAuth(permission)` and every route handler calls `requireApiUser(permission)`
@@ -342,11 +307,12 @@ same isolation and cleanup: replacing or deleting a code unlinks the old file.
 The till receives only active codes, and receipts print one only for sales
 actually paid by QR — a cash receipt shouldn't spend thermal paper on it.
 
-**Photos live in each shop's folder, not `public/`.** One backup of `data/` captures
-every database and image together, and photos survive a rebuild. They're served
-through `/api/uploads/[file]`, which reads from the caller's own shop folder and only
-accepts the UUID filenames the app generates — so a crafted path can't reach a
-database, and a filename guessed from another shop simply isn't there. Files are cached `immutable` since names are never
+**Photos live in the database as `bytea`.** A hosted POS has no persistent
+filesystem to write to, so product and QR images are rows in `images`, keyed by
+`(shopId, filename)`. They are served through `/api/uploads/[file]`, which looks
+them up under the caller's own shop — a filename guessed from another shop
+simply is not found. Images are removed with their shop by the same cascade as
+everything else. Files are cached `immutable` since names are never
 reused, images are downscaled to 800px in the browser before upload, and replacing or
 deleting a product unlinks the old file.
 
@@ -367,13 +333,13 @@ src/
 │   └── api/                             auth · shops · products · stock · sales
 │                                         uploads · users · settings · payment-qr
 │                                         terminal (tablet till)
+prisma/schema.prisma                     the database schema (source of truth)
+scripts/migrate-to-postgres.ts           one-time SQLite -> PostgreSQL import
 ├── components/  Nav · Receipt · ProductImage · ImageUpload · QrDisplay
 │               CurrencyProvider · ImportProductsModal · LogoutButton · ui
-├── lib/         systemDb · db · paths · shops · auth · permissions · password
-│               queries · types · currency · paymentQr · terminal · cors
-│               excel · importProducts · format · client · uploads
-│   └── sync/    pg (schema + pool) · push (engine) · state (watermarks)
-└── scripts/sync.ts                      CLI: npm run sync
+└── lib/         prisma · time · paths · shops · auth · permissions · password
+                 queries · types · currency · paymentQr · seed · terminal · cors
+                 excel · importProducts · format · client · uploads
 data/system.db                           shop register, users, sessions (gitignored)
 data/shops/<CODE>/                       one folder per shop (gitignored)
 ```
@@ -385,7 +351,6 @@ Every route below requires a session; the permission needed matches the matrix a
 | Method | Route | |
 | --- | --- | --- |
 | `POST` | `/api/auth/login` · `/logout` · `/password` | sign in / out / change own password |
-| `GET` `POST` | `/api/sync` | sync status / run a push now (superadmin) |
 | `GET` `POST` | `/api/shops` | list with stats / create (superadmin) |
 | `GET` `PATCH` `DELETE` | `/api/shops/:id` | read / update, extend, on-off / delete (superadmin) |
 | `PATCH` | `/api/settings` | shop currency and receipt details (own shop only) |

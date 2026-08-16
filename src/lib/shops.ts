@@ -1,9 +1,8 @@
-import fs from "node:fs";
-import { getSystemDb } from "./systemDb";
-import { closeShopDb, getShopDb, seedDemoProducts } from "./db";
-import { SHOP_CODE_RE, shopDir } from "./paths";
+import { prisma, toNumber } from "./prisma";
 import { hashPassword } from "./password";
 import { DEFAULT_CURRENCY, isCurrencyCode } from "./currency";
+import { SHOP_CODE_RE } from "./paths";
+import { seedDemoProducts } from "./seed";
 
 export type ShopStatus = "active" | "expiring" | "expired" | "disabled";
 
@@ -31,82 +30,108 @@ export type ShopWithStatus = Shop & {
   blocked: boolean;
 };
 
-export type ShopStats = {
-  users: number;
-  products: number;
-  sales: number;
-  revenue: number;
-};
+export type ShopStats = { users: number; products: number; sales: number; revenue: number };
 
 export class ShopError extends Error {}
 
 /** Warn in the UI once a shop is this close to running out. */
 const EXPIRING_SOON_DAYS = 7;
 
-export function daysUntil(dateISO: string): number {
-  const [y, m, d] = dateISO.slice(0, 10).split("-").map(Number);
-  const target = new Date(y, m - 1, d);
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  return Math.round((target.getTime() - today.getTime()) / 86_400_000);
+/** Dates are stored as DATE (no time), so compare on the UTC calendar day. */
+export function daysUntil(date: Date): number {
+  const target = Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate());
+  const now = new Date();
+  const today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+  return Math.round((target - today) / 86_400_000);
 }
 
-export function withStatus(shop: Shop): ShopWithStatus {
-  const daysLeft = daysUntil(shop.expires_at);
-  const status: ShopStatus =
-    shop.active !== 1
-      ? "disabled"
-      : daysLeft < 0
-        ? "expired"
-        : daysLeft <= EXPIRING_SOON_DAYS
-          ? "expiring"
-          : "active";
+type ShopRow = {
+  id: number;
+  code: string;
+  name: string;
+  address: string | null;
+  phone: string | null;
+  taxId: string | null;
+  note: string | null;
+  currency: string;
+  active: boolean;
+  startsAt: Date;
+  expiresAt: Date;
+  createdAt: Date;
+  updatedAt: Date;
+};
 
-  return { ...shop, status, daysLeft, blocked: status === "disabled" || status === "expired" };
+export function withStatus(row: ShopRow): ShopWithStatus {
+  const daysLeft = daysUntil(row.expiresAt);
+  const status: ShopStatus = !row.active
+    ? "disabled"
+    : daysLeft < 0
+      ? "expired"
+      : daysLeft <= EXPIRING_SOON_DAYS
+        ? "expiring"
+        : "active";
+
+  return {
+    id: row.id,
+    code: row.code,
+    name: row.name,
+    address: row.address,
+    phone: row.phone,
+    tax_id: row.taxId,
+    note: row.note,
+    currency: row.currency,
+    active: row.active ? 1 : 0,
+    starts_at: row.startsAt.toISOString().slice(0, 10),
+    expires_at: row.expiresAt.toISOString().slice(0, 10),
+    created_at: row.createdAt.toISOString(),
+    updated_at: row.updatedAt.toISOString(),
+    status,
+    daysLeft,
+    blocked: status === "disabled" || status === "expired",
+  };
 }
 
 /* --------------------------------- reads --------------------------------- */
 
-export function listShops(): ShopWithStatus[] {
-  const rows = getSystemDb()
-    .prepare("SELECT * FROM shops ORDER BY name COLLATE NOCASE")
-    .all() as Shop[];
+export async function listShops(): Promise<ShopWithStatus[]> {
+  const rows = await prisma.shop.findMany({ orderBy: { name: "asc" } });
   return rows.map(withStatus);
 }
 
-export function getShop(id: number): ShopWithStatus | undefined {
-  const row = getSystemDb().prepare("SELECT * FROM shops WHERE id = ?").get(id) as
-    | Shop
-    | undefined;
+export async function getShop(id: number): Promise<ShopWithStatus | undefined> {
+  const row = await prisma.shop.findUnique({ where: { id } });
   return row ? withStatus(row) : undefined;
 }
 
-export function getShopByCode(code: string): ShopWithStatus | undefined {
-  const row = getSystemDb()
-    .prepare("SELECT * FROM shops WHERE code = ? COLLATE NOCASE")
-    .get(code) as Shop | undefined;
+export async function getShopByCode(code: string): Promise<ShopWithStatus | undefined> {
+  const row = await prisma.shop.findFirst({
+    where: { code: { equals: code, mode: "insensitive" } },
+  });
   return row ? withStatus(row) : undefined;
 }
 
-/** Per-shop counters for the management table. Opens each shop's own database. */
-export function shopStats(shop: Shop): ShopStats {
-  const { users } = getSystemDb()
-    .prepare("SELECT COUNT(*) AS users FROM users WHERE shop_id = ?")
-    .get(shop.id) as { users: number };
+/** Counters for the management table, in a few grouped queries rather than N. */
+export async function allShopStats(): Promise<Map<number, ShopStats>> {
+  const [users, products, sales] = await Promise.all([
+    prisma.user.groupBy({ by: ["shopId"], _count: { id: true } }),
+    prisma.product.groupBy({ by: ["shopId"], where: { active: true }, _count: { id: true } }),
+    prisma.sale.groupBy({ by: ["shopId"], _count: { id: true }, _sum: { total: true } }),
+  ]);
 
-  try {
-    const db = getShopDb(shop.code);
-    const { products } = db
-      .prepare("SELECT COUNT(*) AS products FROM products WHERE active = 1")
-      .get() as { products: number };
-    const { sales, revenue } = db
-      .prepare("SELECT COUNT(*) AS sales, COALESCE(SUM(total),0) AS revenue FROM sales")
-      .get() as { sales: number; revenue: number };
-    return { users, products, sales, revenue };
-  } catch {
-    // A shop folder that can't be opened shouldn't break the whole list.
-    return { users, products: 0, sales: 0, revenue: 0 };
+  const stats = new Map<number, ShopStats>();
+  const ensure = (id: number) => {
+    if (!stats.has(id)) stats.set(id, { users: 0, products: 0, sales: 0, revenue: 0 });
+    return stats.get(id)!;
+  };
+
+  for (const r of users) if (r.shopId !== null) ensure(r.shopId).users = r._count.id;
+  for (const r of products) ensure(r.shopId).products = r._count.id;
+  for (const r of sales) {
+    const s = ensure(r.shopId);
+    s.sales = r._count.id;
+    s.revenue = toNumber(r._sum.total);
   }
+  return stats;
 }
 
 /* -------------------------------- writes --------------------------------- */
@@ -125,61 +150,52 @@ export type CreateShopInput = {
   admin: { username: string; password: string; name: string };
 };
 
-export function createShop(input: CreateShopInput): ShopWithStatus {
-  const sys = getSystemDb();
+export async function createShop(input: CreateShopInput): Promise<ShopWithStatus> {
   const code = input.code.trim().toUpperCase();
 
   if (!SHOP_CODE_RE.test(code)) {
     throw new ShopError("ລະຫັດຮ້ານຕ້ອງເປັນ A-Z, 0-9 ຫຼື - ຄວາມຍາວ 2-20 ຕົວ");
   }
-  if (getShopByCode(code)) throw new ShopError("ລະຫັດຮ້ານນີ້ຖືກໃຊ້ແລ້ວ");
+  if (await getShopByCode(code)) throw new ShopError("ລະຫັດຮ້ານນີ້ຖືກໃຊ້ແລ້ວ");
   if (!input.name.trim()) throw new ShopError("ກະລຸນາປ້ອນຊື່ຮ້ານ");
   if (!(input.durationDays > 0)) throw new ShopError("ໄລຍະເວລາຕ້ອງຫຼາຍກວ່າ 0 ມື້");
   if (!input.admin.username.trim()) throw new ShopError("ກະລຸນາປ້ອນຊື່ຜູ້ໃຊ້ຂອງຜູ້ດູແລຮ້ານ");
 
-  const usernameTaken = sys
-    .prepare("SELECT 1 FROM users WHERE username = ? COLLATE NOCASE")
-    .get(input.admin.username.trim());
-  if (usernameTaken) throw new ShopError("ຊື່ຜູ້ໃຊ້ນີ້ຖືກໃຊ້ແລ້ວ");
+  const taken = await prisma.user.findFirst({
+    where: { username: { equals: input.admin.username.trim(), mode: "insensitive" } },
+  });
+  if (taken) throw new ShopError("ຊື່ຜູ້ໃຊ້ນີ້ຖືກໃຊ້ແລ້ວ");
 
-  // Register the shop and its first admin together — a shop nobody can log
-  // into is useless, so neither half should exist without the other.
-  const shopId = sys.transaction(() => {
-    const id = sys
-      .prepare(
-        `INSERT INTO shops (code, name, address, phone, tax_id, note, currency, expires_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, date('now','localtime', ?))`,
-      )
-      .run(
-        code,
-        input.name.trim(),
-        input.address?.trim() || null,
-        input.phone?.trim() || null,
-        input.tax_id?.trim() || null,
-        input.note?.trim() || null,
-        isCurrencyCode(input.currency) ? input.currency : DEFAULT_CURRENCY,
-        `+${Math.floor(input.durationDays)} days`,
-      ).lastInsertRowid as number;
+  const expiresAt = new Date();
+  expiresAt.setUTCDate(expiresAt.getUTCDate() + Math.floor(input.durationDays));
 
-    sys
-      .prepare(
-        "INSERT INTO users (username, password_hash, name, role, shop_id) VALUES (?, ?, ?, 'admin', ?)",
-      )
-      .run(
-        input.admin.username.trim(),
-        hashPassword(input.admin.password),
-        input.admin.name.trim() || "ຜູ້ດູແລຮ້ານ",
-        id,
-      );
+  // A shop nobody can log into is useless, so the first admin is created with it.
+  const shop = await prisma.shop.create({
+    data: {
+      code,
+      name: input.name.trim(),
+      address: input.address?.trim() || null,
+      phone: input.phone?.trim() || null,
+      taxId: input.tax_id?.trim() || null,
+      note: input.note?.trim() || null,
+      currency: isCurrencyCode(input.currency) ? input.currency : DEFAULT_CURRENCY,
+      expiresAt: new Date(
+        Date.UTC(expiresAt.getUTCFullYear(), expiresAt.getUTCMonth(), expiresAt.getUTCDate()),
+      ),
+      users: {
+        create: {
+          username: input.admin.username.trim(),
+          passwordHash: hashPassword(input.admin.password),
+          name: input.admin.name.trim() || "ຜູ້ດູແລຮ້ານ",
+          role: "admin",
+        },
+      },
+    },
+  });
 
-    return id;
-  })();
+  if (input.seedDemo !== false) await seedDemoProducts(shop.id);
 
-  // Create the shop's own database outside the transaction — it's a separate file.
-  const db = getShopDb(code);
-  if (input.seedDemo !== false) seedDemoProducts(db);
-
-  return getShop(shopId)!;
+  return withStatus(shop);
 }
 
 export type UpdateShopInput = {
@@ -196,60 +212,51 @@ export type UpdateShopInput = {
   extendDays?: number;
 };
 
-export function updateShop(id: number, input: UpdateShopInput): ShopWithStatus | undefined {
-  const sys = getSystemDb();
-  const current = getShop(id);
+export async function updateShop(
+  id: number,
+  input: UpdateShopInput,
+): Promise<ShopWithStatus | undefined> {
+  const current = await prisma.shop.findUnique({ where: { id } });
   if (!current) return undefined;
 
-  let expires = current.expires_at;
+  let expiresAt = current.expiresAt;
   if (input.expires_at) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(input.expires_at)) throw new ShopError("ຮູບແບບວັນທີບໍ່ຖືກຕ້ອງ");
-    expires = input.expires_at;
+    const [y, m, d] = input.expires_at.split("-").map(Number);
+    expiresAt = new Date(Date.UTC(y, m - 1, d));
   }
   if (input.extendDays) {
     // Extending an already-expired shop counts from today, not from a date in
     // the past — otherwise "+30 days" could still leave it expired.
-    const { today } = sys.prepare("SELECT date('now','localtime') AS today").get() as {
-      today: string;
-    };
-    const base = current.daysLeft < 0 ? today : expires;
-    const { next } = sys
-      .prepare("SELECT date(?, ?) AS next")
-      .get(base, `+${Math.floor(input.extendDays)} days`) as { next: string };
-    expires = next;
+    const now = new Date();
+    const today = new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()));
+    const base = daysUntil(expiresAt) < 0 ? today : expiresAt;
+    expiresAt = new Date(base.getTime() + Math.floor(input.extendDays) * 86_400_000);
   }
 
-  sys
-    .prepare(
-      `UPDATE shops SET name = @name, address = @address, phone = @phone, tax_id = @tax_id,
-         note = @note, currency = @currency, active = @active, expires_at = @expires_at,
-         updated_at = datetime('now','localtime')
-       WHERE id = @id`,
-    )
-    .run({
-      id,
+  const row = await prisma.shop.update({
+    where: { id },
+    data: {
       name: (input.name ?? current.name).trim(),
       address: input.address !== undefined ? input.address?.trim() || null : current.address,
       phone: input.phone !== undefined ? input.phone?.trim() || null : current.phone,
-      tax_id: input.tax_id !== undefined ? input.tax_id?.trim() || null : current.tax_id,
+      taxId: input.tax_id !== undefined ? input.tax_id?.trim() || null : current.taxId,
       note: input.note !== undefined ? input.note?.trim() || null : current.note,
       currency: isCurrencyCode(input.currency) ? input.currency : current.currency,
-      active: input.active === undefined ? current.active : input.active ? 1 : 0,
-      expires_at: expires,
-    });
+      active: input.active === undefined ? current.active : input.active,
+      expiresAt,
+    },
+  });
 
-  return getShop(id);
+  return withStatus(row);
 }
 
-/** Removes the shop, its users, its database and its photos. Irreversible. */
-export function deleteShop(id: number): boolean {
-  const shop = getShop(id);
+/** Removes the shop, its users, products, sales and images. Irreversible. */
+export async function deleteShop(id: number): Promise<boolean> {
+  const shop = await prisma.shop.findUnique({ where: { id } });
   if (!shop) return false;
 
-  closeShopDb(shop.code);
-  getSystemDb().prepare("DELETE FROM shops WHERE id = ?").run(id);
-
-  const dir = shopDir(shop.code);
-  if (fs.existsSync(dir)) fs.rmSync(dir, { recursive: true, force: true });
+  // Everything hangs off Shop and cascades.
+  await prisma.shop.delete({ where: { id } });
   return true;
 }

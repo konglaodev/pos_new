@@ -20,17 +20,17 @@ export async function POST(req: Request) {
     const { current, next } = (await req.json()) as { current?: string; next?: string };
 
     if (!current || !next) return fail("ກະລຸນາປ້ອນລະຫັດຜ່ານໃຫ້ຄົບ");
-    if (!verifyUserPassword(user.id, current)) return fail("ລະຫັດຜ່ານປັດຈຸບັນບໍ່ຖືກຕ້ອງ");
+    if (!(await verifyUserPassword(user.id, current))) return fail("ລະຫັດຜ່ານປັດຈຸບັນບໍ່ຖືກຕ້ອງ");
 
     const problem = passwordProblem(next);
     if (problem) return fail(problem);
 
-    setPassword(user.id, next);
+    await setPassword(user.id, next);
 
     // Drop every existing session, then re-issue one for this device so the
     // person changing the password isn't logged out of the till they're using.
-    destroyUserSessions(user.id);
-    const { token, maxAge } = createSession(user.id);
+    await destroyUserSessions(user.id);
+    const { token, maxAge } = await createSession(user.id);
     (await cookies()).set(SESSION_COOKIE, token, {
       httpOnly: true,
       sameSite: "lax",

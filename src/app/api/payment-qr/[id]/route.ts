@@ -17,7 +17,7 @@ export async function PATCH(req: Request, { params }: Ctx) {
       active?: boolean;
     };
 
-    const qr = updatePaymentQr(shop.code, Number((await params).id), body);
+    const qr = await updatePaymentQr(shop.id, Number((await params).id), body);
     if (!qr) return fail("ບໍ່ພົບ QR ນີ້", 404);
     return NextResponse.json(qr);
   } catch (err) {
@@ -28,7 +28,7 @@ export async function PATCH(req: Request, { params }: Ctx) {
 export async function DELETE(_req: Request, { params }: Ctx) {
   try {
     const { shop } = await requireApiShop("settings.manage");
-    if (!deletePaymentQr(shop.code, Number((await params).id))) {
+    if (!(await deletePaymentQr(shop.id, Number((await params).id)))) {
       return fail("ບໍ່ພົບ QR ນີ້", 404);
     }
     return NextResponse.json({ ok: true });

@@ -1,0 +1,201 @@
+// The POS runs directly on PostgreSQL.
+//
+// Every shop used to have its own SQLite file, which made isolation physical.
+// In one shared database that guarantee has to be enforced by the queries, so
+// every shop-scoped table carries `shopId`, every lookup filters on it, and the
+// uniqueness that matters (a product's SKU, a sale's code) is scoped per shop
+// rather than global.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model Shop {
+  id       Int     @id @default(autoincrement())
+  code     String  @unique
+  name     String
+  address  String?
+  phone    String?
+  taxId    String? @map("tax_id")
+  note     String?
+  /// Display currency only — amounts are never converted.
+  currency String  @default("LAK")
+  /// Manual on/off switch, independent of the expiry date.
+  active   Boolean @default(true)
+
+  startsAt  DateTime @default(now()) @map("starts_at") @db.Date
+  expiresAt DateTime @map("expires_at") @db.Date
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  users     User[]
+  products  Product[]
+  sales     Sale[]
+  movements StockMovement[]
+  paymentQr PaymentQr[]
+  images    Image[]
+
+  @@map("shops")
+}
+
+model User {
+  id           Int     @id @default(autoincrement())
+  username     String  @unique
+  passwordHash String  @map("password_hash")
+  name         String
+  role         String
+  /// NULL only for superadmins, who belong to no shop.
+  shopId       Int?    @map("shop_id")
+  active       Boolean @default(true)
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  shop     Shop?     @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  sessions Session[]
+
+  @@index([shopId])
+  @@map("users")
+}
+
+model Session {
+  token     String   @id
+  userId    Int      @map("user_id")
+  expiresAt DateTime @map("expires_at")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("sessions")
+}
+
+model Product {
+  id           Int     @id @default(autoincrement())
+  shopId       Int     @map("shop_id")
+  sku          String
+  name         String
+  category     String?
+  unit         String  @default("ອັນ")
+  costPrice    Decimal @default(0) @map("cost_price") @db.Decimal(14, 2)
+  price        Decimal @default(0) @db.Decimal(14, 2)
+  reorderLevel Decimal @default(0) @map("reorder_level") @db.Decimal(14, 2)
+  description  String?
+  image        String?
+  active       Boolean @default(true)
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  shop      Shop            @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  movements StockMovement[]
+  saleItems SaleItem[]
+
+  /// A barcode only has to be unique within its own shop.
+  @@unique([shopId, sku])
+  @@index([shopId, name])
+  @@map("products")
+}
+
+/// Single source of truth for stock. qty is signed: + adds, - removes.
+model StockMovement {
+  id        Int      @id @default(autoincrement())
+  shopId    Int      @map("shop_id")
+  productId Int      @map("product_id")
+  type      String
+  qty       Decimal  @db.Decimal(14, 2)
+  note      String?
+  saleId    Int?     @map("sale_id")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  shop    Shop    @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  sale    Sale?   @relation(fields: [saleId], references: [id], onDelete: SetNull)
+
+  @@index([shopId, productId])
+  @@index([shopId, createdAt])
+  @@map("stock_movements")
+}
+
+model Sale {
+  id            Int      @id @default(autoincrement())
+  shopId        Int      @map("shop_id")
+  code          String
+  subtotal      Decimal  @default(0) @db.Decimal(14, 2)
+  discount      Decimal  @default(0) @db.Decimal(14, 2)
+  total         Decimal  @default(0) @db.Decimal(14, 2)
+  paid          Decimal  @default(0) @db.Decimal(14, 2)
+  changeDue     Decimal  @default(0) @map("change_due") @db.Decimal(14, 2)
+  paymentMethod String   @default("cash") @map("payment_method")
+  userId        Int?     @map("user_id")
+  /// Snapshot of who rang it, so it survives the account being renamed.
+  cashier       String?
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  shop      Shop            @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  items     SaleItem[]
+  movements StockMovement[]
+
+  @@unique([shopId, code])
+  @@index([shopId, createdAt])
+  @@map("sales")
+}
+
+model SaleItem {
+  id        Int     @id @default(autoincrement())
+  shopId    Int     @map("shop_id")
+  saleId    Int     @map("sale_id")
+  productId Int?    @map("product_id")
+  sku       String
+  name      String
+  price     Decimal @default(0) @db.Decimal(14, 2)
+  /// Cost at the moment of sale, so profit stays right after a reprice.
+  costPrice Decimal @default(0) @map("cost_price") @db.Decimal(14, 2)
+  qty       Decimal @default(0) @db.Decimal(14, 2)
+  lineTotal Decimal @default(0) @map("line_total") @db.Decimal(14, 2)
+
+  sale    Sale     @relation(fields: [saleId], references: [id], onDelete: Cascade)
+  product Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
+
+  @@index([saleId])
+  @@index([shopId])
+  @@map("sale_items")
+}
+
+/// Bank / wallet QR images a customer scans to pay.
+model PaymentQr {
+  id        Int      @id @default(autoincrement())
+  shopId    Int      @map("shop_id")
+  label     String
+  image     String
+  note      String?
+  active    Boolean  @default(true)
+  sortOrder Int      @default(0) @map("sort_order")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  shop Shop @relation(fields: [shopId], references: [id], onDelete: Cascade)
+
+  @@index([shopId])
+  @@map("payment_qr")
+}
+
+/// Product photos and QR images. Kept in the database because a hosted POS has
+/// no persistent filesystem to write them to.
+model Image {
+  shopId      Int      @map("shop_id")
+  filename    String
+  contentType String   @map("content_type")
+  bytes       Bytes
+  size        Int
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  shop Shop @relation(fields: [shopId], references: [id], onDelete: Cascade)
+
+  @@id([shopId, filename])
+  @@map("images")
+}

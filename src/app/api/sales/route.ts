@@ -10,7 +10,7 @@ export async function GET(req: Request) {
     const { shop } = await requireApiShop("reports.view");
     const p = new URL(req.url).searchParams;
     return NextResponse.json(
-      listSales(shop.code, {
+      await listSales(shop.id, {
         from: p.get("from") ?? undefined,
         to: p.get("to") ?? undefined,
         limit: p.get("limit") ? Number(p.get("limit")) : undefined,
@@ -28,7 +28,7 @@ export async function POST(req: Request) {
 
     // The cashier comes from the session, never from the request body.
     return NextResponse.json(
-      createSale(user.shop.code, { ...body, user_id: user.id, cashier: user.name }),
+      await createSale(user.shop.id, { ...body, user_id: user.id, cashier: user.name }),
       { status: 201 },
     );
   } catch (err) {

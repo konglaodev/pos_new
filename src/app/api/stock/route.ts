@@ -12,7 +12,7 @@ export async function GET(req: Request) {
   try {
     const { shop } = await requireApiShop("stock.view");
     const limit = Number(new URL(req.url).searchParams.get("limit") ?? 100);
-    return NextResponse.json(listMovements(shop.code, Number.isFinite(limit) ? limit : 100));
+    return NextResponse.json(await listMovements(shop.id, Number.isFinite(limit) ? limit : 100));
   } catch (err) {
     return fail(err);
   }
@@ -32,7 +32,7 @@ export async function POST(req: Request) {
     if (!body.type || !TYPES.includes(body.type)) return fail("ປະເພດການເຄື່ອນໄຫວບໍ່ຖືກຕ້ອງ");
     if (typeof body.qty !== "number" || Number.isNaN(body.qty)) return fail("ກະລຸນາປ້ອນຈຳນວນ");
 
-    const product = recordMovement(shop.code, {
+    const product = await recordMovement(shop.id, {
       product_id: body.product_id,
       type: body.type,
       qty: body.qty,

@@ -4,17 +4,19 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
+    "build": "prisma generate && next build",
     "start": "next start",
     "lint": "eslint",
-    "db:reset": "rm -rf data && echo \"ລຶບຂໍ້ມູນທຸກຮ້ານແລ້ວ — ຈະສ້າງໃໝ່ເມື່ອເປີດແອັບ\"",
-    "sync": "tsx --env-file-if-exists=.env.local scripts/sync.ts"
+    "migrate:pg": "tsx --env-file-if-exists=.env.local scripts/migrate-to-postgres.ts",
+    "db:studio": "prisma studio"
   },
   "dependencies": {
-    "better-sqlite3": "^13.0.3",
+    "@prisma/adapter-pg": "^7.9.1",
+    "@prisma/client": "^7.9.1",
     "exceljs": "^4.4.0",
     "next": "16.3.1",
     "pg": "^8.23.0",
+    "prisma": "^7.9.1",
     "react": "19.2.8",
     "react-dom": "19.2.8"
   },

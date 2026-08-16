@@ -7,12 +7,12 @@ export const dynamic = "force-dynamic";
 
 export default async function ProductsPage() {
   const user = await requireShop("products.view");
-  const shop = user.shop.code;
+  const shopId = user.shop.id;
 
   return (
     <ProductsClient
-      products={listProducts(shop)}
-      categories={listCategories(shop)}
+      products={await listProducts(shopId)}
+      categories={await listCategories(shopId)}
       canEdit={can(user.role, "products.edit")}
     />
   );

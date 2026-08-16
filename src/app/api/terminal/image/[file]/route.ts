@@ -1,5 +1,5 @@
 import { requireApiShop } from "@/lib/auth";
-import { contentTypeFor, readUpload } from "@/lib/uploads";
+import { readUpload } from "@/lib/uploads";
 import { preflight, withCors } from "@/lib/cors";
 import { fail } from "@/lib/api";
 
@@ -15,13 +15,13 @@ export const OPTIONS = preflight;
 export async function GET(req: Request, { params }: { params: Promise<{ file: string }> }) {
   try {
     const user = await requireApiShop("sell");
-    const bytes = readUpload(user.shop.code, (await params).file);
-    if (!bytes) return withCors(new Response("Not found", { status: 404 }), req);
+    const image = await readUpload(user.shop.id, (await params).file);
+    if (!image) return withCors(new Response("Not found", { status: 404 }), req);
 
     return withCors(
-      new Response(new Uint8Array(bytes), {
+      new Response(new Uint8Array(image.bytes), {
         headers: {
-          "Content-Type": contentTypeFor((await params).file),
+          "Content-Type": image.contentType,
           "Cache-Control": "private, max-age=31536000, immutable",
         },
       }),

@@ -64,8 +64,8 @@ export function terminalSession(user: AuthUser & { shop: ShopWithStatus }): Term
   };
 }
 
-export function terminalCatalog(shopCode: string) {
-  const products: TerminalProduct[] = listProducts(shopCode, { onlyActive: true }).map((p) => ({
+export async function terminalCatalog(shopId: number) {
+  const products: TerminalProduct[] = (await listProducts(shopId, { onlyActive: true })).map((p) => ({
     id: p.id,
     sku: p.sku,
     name: p.name,
@@ -76,12 +76,12 @@ export function terminalCatalog(shopCode: string) {
     image: p.image,
   }));
 
-  const qrCodes: TerminalQr[] = listPaymentQr(shopCode, true).map((q) => ({
+  const qrCodes: TerminalQr[] = (await listPaymentQr(shopId, true)).map((q) => ({
     id: q.id,
     label: q.label,
     image: q.image,
     note: q.note,
   }));
 
-  return { products, categories: listCategories(shopCode), qrCodes };
+  return { products, categories: await listCategories(shopId), qrCodes };
 }

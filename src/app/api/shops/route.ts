@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireApiUser } from "@/lib/auth";
-import { createShop, listShops, shopStats, type CreateShopInput } from "@/lib/shops";
+import { allShopStats, createShop, listShops, type CreateShopInput } from "@/lib/shops";
 import { passwordProblem } from "@/lib/password";
 import { fail } from "@/lib/api";
 
@@ -9,8 +9,14 @@ export const dynamic = "force-dynamic";
 export async function GET() {
   try {
     await requireApiUser("shops.manage");
-    const shops = listShops();
-    return NextResponse.json(shops.map((shop) => ({ ...shop, stats: shopStats(shop) })));
+    const shops = await listShops();
+    const stats = await allShopStats();
+    return NextResponse.json(
+      shops.map((shop) => ({
+        ...shop,
+        stats: stats.get(shop.id) ?? { users: 0, products: 0, sales: 0, revenue: 0 },
+      })),
+    );
   } catch (err) {
     return fail(err);
   }
@@ -29,7 +35,7 @@ export async function POST(req: Request) {
     if (problem) return fail(problem);
 
     return NextResponse.json(
-      createShop({
+      await createShop({
         code: body.code,
         name: body.name,
         address: body.address,

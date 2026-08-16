@@ -10,7 +10,7 @@ export async function GET(req: Request) {
     const { shop } = await requireApiShop("products.view");
     const url = new URL(req.url);
     return NextResponse.json(
-      listProducts(shop.code, {
+      await listProducts(shop.id, {
         q: url.searchParams.get("q") ?? undefined,
         onlyActive: url.searchParams.get("active") === "1",
       }),
@@ -26,7 +26,7 @@ export async function POST(req: Request) {
     const body = (await req.json()) as ProductInput;
     if (!body?.sku?.trim()) return fail("ກະລຸນາປ້ອນລະຫັດ/ບາໂຄດ");
     if (!body?.name?.trim()) return fail("ກະລຸນາປ້ອນຊື່ສິນຄ້າ");
-    return NextResponse.json(createProduct(shop.code, body), { status: 201 });
+    return NextResponse.json(await createProduct(shop.id, body), { status: 201 });
   } catch (err) {
     return fail(err);
   }

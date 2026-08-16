@@ -10,7 +10,7 @@ type Ctx = { params: Promise<{ id: string }> };
 export async function GET(_req: Request, { params }: Ctx) {
   try {
     const { shop } = await requireApiShop("products.view");
-    const product = getProduct(shop.code, Number((await params).id));
+    const product = await getProduct(shop.id, Number((await params).id));
     if (!product) return fail("ບໍ່ພົບສິນຄ້ານີ້", 404);
     return NextResponse.json(product);
   } catch (err) {
@@ -22,7 +22,7 @@ export async function PATCH(req: Request, { params }: Ctx) {
   try {
     const { shop } = await requireApiShop("products.edit");
     const body = (await req.json()) as Partial<ProductInput>;
-    const product = updateProduct(shop.code, Number((await params).id), body);
+    const product = await updateProduct(shop.id, Number((await params).id), body);
     if (!product) return fail("ບໍ່ພົບສິນຄ້ານີ້", 404);
     return NextResponse.json(product);
   } catch (err) {
@@ -33,7 +33,7 @@ export async function PATCH(req: Request, { params }: Ctx) {
 export async function DELETE(_req: Request, { params }: Ctx) {
   try {
     const { shop } = await requireApiShop("products.edit");
-    const ok = deleteProduct(shop.code, Number((await params).id));
+    const ok = await deleteProduct(shop.id, Number((await params).id));
     if (!ok) return fail("ບໍ່ພົບສິນຄ້ານີ້", 404);
     return NextResponse.json({ ok: true });
   } catch (err) {

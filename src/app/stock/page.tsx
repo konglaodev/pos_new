@@ -7,13 +7,13 @@ export const dynamic = "force-dynamic";
 
 export default async function StockPage() {
   const user = await requireShop("stock.view");
-  const shop = user.shop.code;
+  const shopId = user.shop.id;
 
   return (
     <StockClient
-      products={listProducts(shop, { onlyActive: true })}
-      movements={listMovements(shop, 80)}
-      lowStock={lowStockProducts(shop)}
+      products={await listProducts(shopId, { onlyActive: true })}
+      movements={await listMovements(shopId, 80)}
+      lowStock={await lowStockProducts(shopId)}
       canEdit={can(user.role, "stock.edit")}
       showMoney={can(user.role, "money.view")}
     />

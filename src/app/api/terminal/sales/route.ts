@@ -19,7 +19,7 @@ export async function POST(req: Request) {
     const body = (await req.json()) as CheckoutInput;
 
     // Cashier identity comes from the token, never from the request body.
-    const sale = createSale(user.shop.code, {
+    const sale = await createSale(user.shop.id, {
       ...body,
       user_id: user.id,
       cashier: user.name,
@@ -41,7 +41,7 @@ export async function POST(req: Request) {
 
     return withCors(
       NextResponse.json(
-        { sale: receipt, products: terminalCatalog(user.shop.code).products },
+        { sale: receipt, products: (await terminalCatalog(user.shop.id)).products },
         { status: 201 },
       ),
       req,

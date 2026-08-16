@@ -12,7 +12,7 @@ export async function POST(req: Request) {
     const file = form.get("file");
     if (!(file instanceof File) || file.size === 0) return fail("ບໍ່ພົບໄຟລ໌ຮູບ");
 
-    return NextResponse.json({ image: await saveUpload(shop.code, file) }, { status: 201 });
+    return NextResponse.json({ image: await saveUpload(shop.id, file) }, { status: 201 });
   } catch (err) {
     return fail(err instanceof Error ? err.message : err);
   }

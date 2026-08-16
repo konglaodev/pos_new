@@ -34,7 +34,7 @@ export async function POST(req: Request) {
         await file.arrayBuffer(),
         file.name,
       );
-      return NextResponse.json(reviewImport(user.shop.code, rows, skippedBlank));
+      return NextResponse.json(await reviewImport(user.shop.id, rows, skippedBlank));
     }
 
     const body = (await req.json()) as { rows?: ImportRow[] };
@@ -42,7 +42,7 @@ export async function POST(req: Request) {
     if (body.rows.length > MAX_IMPORT_ROWS)
       return fail(`ນຳເຂົ້າໄດ້ສູງສຸດ ${MAX_IMPORT_ROWS} ແຖວຕໍ່ຄັ້ງ`);
 
-    return NextResponse.json(commitImport(user.shop.code, body.rows, user.name));
+    return NextResponse.json(await commitImport(user.shop.id, body.rows, user.name));
   } catch (err) {
     if (err instanceof ImportError) return fail(err.message);
     return fail(err);

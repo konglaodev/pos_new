@@ -8,18 +8,18 @@ export const dynamic = "force-dynamic";
 
 export default async function SellPage() {
   const user = await requireShop("sell");
-  const shop = user.shop.code;
+  const shopId = user.shop.id;
   const showMoney = can(user.role, "money.view");
 
   return (
     <SellClient
-      products={listProducts(shop, { onlyActive: true })}
-      categories={listCategories(shop)}
-      summary={dashboardSummary(shop)}
+      products={await listProducts(shopId, { onlyActive: true })}
+      categories={await listCategories(shopId)}
+      summary={await dashboardSummary(shopId)}
       showMoney={showMoney}
       canSeeStockPage={can(user.role, "stock.view")}
       shop={user.shop}
-      qrCodes={listPaymentQr(shop, true)}
+      qrCodes={await listPaymentQr(shopId, true)}
     />
   );
 }

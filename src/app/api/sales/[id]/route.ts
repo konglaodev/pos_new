@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
     const { shop } = await requireApiShop("reports.view");
-    const sale = getSale(shop.code, Number((await params).id));
+    const sale = await getSale(shop.id, Number((await params).id));
     if (!sale) return fail("ບໍ່ພົບໃບບິນນີ້", 404);
     return NextResponse.json(sale);
   } catch (err) {

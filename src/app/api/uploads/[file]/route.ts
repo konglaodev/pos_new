@@ -1,4 +1,4 @@
-import { contentTypeFor, readUpload } from "@/lib/uploads";
+import { readUpload } from "@/lib/uploads";
 import { getCurrentUser } from "@/lib/auth";
 
 export async function GET(_req: Request, { params }: { params: Promise<{ file: string }> }) {
@@ -9,12 +9,12 @@ export async function GET(_req: Request, { params }: { params: Promise<{ file: s
   if (!user?.shop) return new Response("Unauthorized", { status: 401 });
 
   const { file } = await params;
-  const bytes = readUpload(user.shop.code, file);
-  if (!bytes) return new Response("Not found", { status: 404 });
+  const image = await readUpload(user.shop.id, file);
+  if (!image) return new Response("Not found", { status: 404 });
 
-  return new Response(new Uint8Array(bytes), {
+  return new Response(new Uint8Array(image.bytes), {
     headers: {
-      "Content-Type": contentTypeFor(file),
+      "Content-Type": image.contentType,
       // Filenames are random and never reused, so these are safe to cache hard.
       "Cache-Control": "private, max-age=31536000, immutable",
     },

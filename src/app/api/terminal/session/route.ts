@@ -21,6 +21,6 @@ export async function GET(req: Request) {
 /** Sign the till out, invalidating its token server-side. */
 export async function POST(req: Request) {
   const auth = req.headers.get("authorization");
-  if (auth?.startsWith("Bearer ")) destroySession(auth.slice(7).trim());
+  if (auth?.startsWith("Bearer ")) await destroySession(auth.slice(7).trim());
   return withCors(NextResponse.json({ ok: true }), req);
 }

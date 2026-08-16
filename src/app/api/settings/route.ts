@@ -26,7 +26,7 @@ export async function PATCH(req: Request) {
       return fail("ສະກຸນເງິນບໍ່ຖືກຕ້ອງ");
     }
 
-    const updated = updateShop(shop.id, {
+    const updated = await updateShop(shop.id, {
       currency: body.currency,
       name: body.name,
       address: body.address,

@@ -17,10 +17,10 @@ export async function GET(req: Request) {
     const code = (new URL(req.url).searchParams.get("code") ?? "").trim();
     if (!code) return fail("ກະລຸນາປ້ອນລະຫັດ");
 
-    const exact = findProductByCode(shop.code, code);
+    const exact = await findProductByCode(shop.id, code);
     if (exact) return NextResponse.json({ match: exact, candidates: [] });
 
-    const candidates = listProducts(shop.code, { q: code, onlyActive: true }).slice(0, 10);
+    const candidates = (await listProducts(shop.id, { q: code, onlyActive: true })).slice(0, 10);
     if (candidates.length === 1) return NextResponse.json({ match: candidates[0], candidates: [] });
     if (candidates.length === 0) return fail(`ບໍ່ພົບສິນຄ້າ "${code}"`, 404);
     return NextResponse.json({ match: null, candidates });
