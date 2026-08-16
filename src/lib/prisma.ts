@@ -22,7 +22,10 @@ function createClient(): PrismaClient {
     ssl: /sslmode=(require|prefer|verify)/.test(connectionString)
       ? { rejectUnauthorized: false }
       : undefined,
-    max: 10,
+    // Serverless runs many short-lived instances at once, so each one holds a
+    // small share of the database's connection budget. A long-running server
+    // is a single process and can afford a bigger pool.
+    max: process.env.VERCEL ? 3 : 10,
   });
 
   return new PrismaClient({ adapter });

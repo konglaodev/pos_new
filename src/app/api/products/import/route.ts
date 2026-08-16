@@ -6,6 +6,8 @@ import type { ImportRow } from "@/lib/excel";
 import { fail } from "@/lib/api";
 
 export const dynamic = "force-dynamic";
+// A large sheet can outlast the default serverless budget.
+export const maxDuration = 60;
 
 const MAX_FILE_BYTES = 5 * 1024 * 1024;
 
